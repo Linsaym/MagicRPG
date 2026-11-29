@@ -1,11 +1,10 @@
-MIT License (proposal)
+MIT License
 
-This proposal is subject to adoption by the MagicRPG copyright holder.
-For this proposal, "Software" means only original MagicRPG code, including
-Java sources, test code, and project-authored build and development scripts. Game assets,
-maps, gameplay data, documentation, and the Walnut and Brass resource pack
-are outside this scope. Third-party code, assets, and dependencies are
-governed by their respective terms.
+For the purposes of this license, "Software" means only original MagicRPG
+code, including Java sources, test code, and project-authored build and
+development scripts. Game assets, maps, gameplay data, documentation, and
+the Walnut and Brass resource pack are outside this scope. Third-party code,
+assets, and dependencies are governed by their respective terms.
 
 Copyright (c) 2026 Lev (Linsaym)
 
