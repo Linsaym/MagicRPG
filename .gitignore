@@ -1,7 +1,10 @@
 /.gradle/
 /.work/
+/bin/
 /build/
 /libs/
+/logs/
 /run/
 /.idea/
 *.iml
+__pycache__/

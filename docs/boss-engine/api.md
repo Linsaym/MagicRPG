@@ -22,6 +22,8 @@
 - `protected int BossMob.respawnDelayTicks()` задаёт срок возвращения. По умолчанию 12 000 тиков. Переопредели с `0`, чтобы отключить возвращение для конкретного босса.
 - `protected Vec3 BossMob.legacyRespawnPosition()` восстанавливает исходную точку сущности из старого сохранения. По умолчанию использует пост из `Mob.getHomePosition()`, а при его отсутствии текущую позицию.
 - `BossRespawns.isPending(ServerLevel level, EntityType<? extends BossMob> type, BlockPos pos)` проверяет ожидающее возвращение в точке. Используй при ручном призыве в ту же точку.
+- `BossMob.reserveArenaForContainment(ServerLevel level)` сохраняет за пойманным боссом его исходную точку до смерти. `BossRespawns.isArenaReserved(ServerLevel level, EntityType<? extends BossMob> type, BlockPos pos)` проверяет, занята ли точка. Проверяй её при ручном призыве, как у Грозового колокола.
+- `BossMob.relocateArena(BlockPos pos)` переносит активную арену в точку освобождения и сохраняет исходную точку возвращения. Переопредели этот метод, если босс хранит собственный пост или якорь.
 
 ## Контекст исполнения
 

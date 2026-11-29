@@ -1,0 +1,21 @@
+{
+  "parent": "minecraft:block/block",
+  "loader": "neoforge:obj",
+  "model": "magicrpg:models/block/boss_jar_of_containment.obj",
+  "automatic_culling": false,
+  "ambientocclusion": false,
+  "display": {
+    "gui": {
+      "rotation": [16, 210, 0],
+      "translation": [0, 0, 0],
+      "scale": [0.71, 0.71, 0.71]
+    }
+  },
+  "textures": {
+    "particle": "magicrpg:block/jar_glass_rim",
+    "glass": "magicrpg:block/jar_glass",
+    "rim": "magicrpg:block/jar_glass_rim",
+    "wood": "magicrpg:block/jar_wood",
+    "seal": "magicrpg:block/boss_jar_seal"
+  }
+}

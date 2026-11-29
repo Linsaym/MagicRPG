@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SRS",
+    "G G",
+    "GGG"
+  ],
+  "key": {
+    "S": "#minecraft:wooden_slabs",
+    "R": "minecraft:iron_bars",
+    "G": "minecraft:glass"
+  },
+  "result": {
+    "id": "magicrpg:jar_of_containment"
+  }
+}

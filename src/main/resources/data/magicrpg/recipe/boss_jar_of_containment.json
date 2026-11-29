@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SNS",
+    "G G",
+    "GGG"
+  ],
+  "key": {
+    "S": "#minecraft:wooden_slabs",
+    "N": "minecraft:nether_star",
+    "G": "minecraft:glass"
+  },
+  "result": {
+    "id": "magicrpg:boss_jar_of_containment"
+  }
+}

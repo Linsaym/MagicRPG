@@ -3,6 +3,7 @@ package io.github.magicrpg.boss;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.magicrpg.MagicRpg;
+import io.github.magicrpg.jar.ContainmentJarBlock;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -21,6 +22,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 import net.minecraft.world.phys.Vec3;
@@ -35,15 +37,22 @@ public final class BossRespawns extends SavedData {
     private static final int BLOCK_FLAGS = Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS
         | Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS;
     private static final SavedDataType<BossRespawns> TYPE = new SavedDataType<>(
-        MagicRpg.id("boss_respawns"), () -> new BossRespawns(List.of()),
-        Entry.CODEC.listOf().fieldOf("entries").xmap(BossRespawns::new,
-            respawns -> List.copyOf(respawns.pending.values())).codec());
+        MagicRpg.id("boss_respawns"), () -> new BossRespawns(List.of(), List.of()),
+        RecordCodecBuilder.create(instance -> instance.group(
+            Entry.CODEC.listOf().fieldOf("entries").forGetter(respawns -> List.copyOf(respawns.pending.values())),
+            ArenaReservation.CODEC.listOf().optionalFieldOf("reserved_arenas", List.of())
+                .forGetter(respawns -> List.copyOf(respawns.reserved.values()))
+        ).apply(instance, BossRespawns::new)));
 
     private final Map<UUID, Entry> pending = new HashMap<>();
+    private final Map<UUID, ArenaReservation> reserved = new HashMap<>();
 
-    private BossRespawns(List<Entry> saved) {
+    private BossRespawns(List<Entry> saved, List<ArenaReservation> reservations) {
         for (var entry : saved) {
             pending.put(entry.spawnId(), entry);
+        }
+        for (var reservation : reservations) {
+            reserved.put(reservation.bossId(), reservation);
         }
     }
 
@@ -52,13 +61,30 @@ public final class BossRespawns extends SavedData {
             && BlockPos.containing(entry.point().position()).equals(pos));
     }
 
-    static void schedule(ServerLevel level, BossMob boss, Point point, int delay) {
-        if (delay <= 0) {
-            return;
-        }
+    public static boolean isArenaReserved(ServerLevel level, EntityType<? extends BossMob> type, BlockPos pos) {
+        return get(level).reserved.values().stream().anyMatch(entry -> entry.type() == type && entry.pos().equals(pos));
+    }
+
+    static void reserve(ServerLevel level, BossMob boss, Point point) {
         var destination = level.getServer().getLevel(point.dimension());
         if (destination != null) {
             var respawns = get(destination);
+            var reservation = new ArenaReservation(boss.getUUID(), boss.getType(), BlockPos.containing(point.position()));
+            respawns.reserved.put(boss.getUUID(), reservation);
+            respawns.setDirty();
+        }
+    }
+
+    static void schedule(ServerLevel level, BossMob boss, Point point, int delay) {
+        var destination = level.getServer().getLevel(point.dimension());
+        if (destination != null) {
+            var respawns = get(destination);
+            if (respawns.reserved.remove(boss.getUUID()) != null) {
+                respawns.setDirty();
+            }
+            if (delay <= 0) {
+                return;
+            }
             // Reserve the new entity's UUID so a saved queue can recognize a completed respawn.
             var entry = new Entry(UUID.randomUUID(), boss.getType(), point, destination.getGameTime() + delay);
             respawns.pending.put(entry.spawnId(), entry);
@@ -118,7 +144,7 @@ public final class BossRespawns extends SavedData {
 
         for (var pos : BlockPos.betweenClosed(min, max)) {
             if (!level.isOutsideBuildHeight(pos) && !level.getBlockState(pos).isAir()) {
-                level.setBlock(pos, Blocks.AIR.defaultBlockState(), BLOCK_FLAGS);
+                replaceArenaBlock(level, pos, Blocks.AIR.defaultBlockState());
             }
         }
         // A fence or moving block may extend into the spawn space from an adjacent cell.
@@ -126,13 +152,13 @@ public final class BossRespawns extends SavedData {
         while (collisions.hasNext()) {
             var pos = collisions.next();
             if (border.isWithinBounds(pos)) {
-                level.setBlock(pos, Blocks.AIR.defaultBlockState(), BLOCK_FLAGS);
+                replaceArenaBlock(level, pos, Blocks.AIR.defaultBlockState());
             }
         }
         for (var pos : BlockPos.betweenClosed(floorMin, floorMax)) {
             var state = level.getBlockState(pos);
             if ((!state.isFaceSturdy(level, pos, Direction.UP) || !state.getFluidState().isEmpty())
-                && !level.setBlock(pos, Blocks.STONE.defaultBlockState(), BLOCK_FLAGS)) {
+                && !replaceArenaBlock(level, pos, Blocks.STONE.defaultBlockState())) {
                 boss.discard();
                 return false;
             }
@@ -144,6 +170,14 @@ public final class BossRespawns extends SavedData {
         return true;
     }
 
+    private static boolean replaceArenaBlock(ServerLevel level, BlockPos pos, BlockState replacement) {
+        int flags = BLOCK_FLAGS;
+        if (level.getBlockState(pos).getBlock() instanceof ContainmentJarBlock) {
+            flags &= ~Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS;
+        }
+        return level.setBlock(pos, replacement, flags);
+    }
+
     record Point(ResourceKey<Level> dimension, Vec3 position, float yaw, float pitch) {
         static final Codec<Point> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Level.RESOURCE_KEY_CODEC.fieldOf("dimension").forGetter(Point::dimension),
@@ -151,6 +185,14 @@ public final class BossRespawns extends SavedData {
             Codec.FLOAT.fieldOf("yaw").forGetter(Point::yaw),
             Codec.FLOAT.fieldOf("pitch").forGetter(Point::pitch)
         ).apply(instance, Point::new));
+    }
+
+    private record ArenaReservation(UUID bossId, EntityType<?> type, BlockPos pos) {
+        private static final Codec<ArenaReservation> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+            UUIDUtil.CODEC.fieldOf("boss_id").forGetter(ArenaReservation::bossId),
+            EntityType.CODEC.fieldOf("type").forGetter(ArenaReservation::type),
+            BlockPos.CODEC.fieldOf("pos").forGetter(ArenaReservation::pos)
+        ).apply(instance, ArenaReservation::new));
     }
 
     private record Entry(UUID spawnId, EntityType<?> type, Point point, long dueAt) {

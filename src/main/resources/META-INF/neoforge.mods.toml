@@ -20,6 +20,9 @@ config = "magicrpg.tinkerer.mixins.json"
 [[mixins]]
 config = "magicrpg.amber_binding.mixins.json"
 
+[[mixins]]
+config = "magicrpg.jar.mixins.json"
+
 [[dependencies.magicrpg]]
 modId = "minecraft"
 type = "required"

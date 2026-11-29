@@ -2,6 +2,7 @@ package io.github.magicrpg.boss;
 
 import io.github.magicrpg.boss.BossRespawns.Point;
 import io.github.magicrpg.boss.animation.AnimationCue;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -40,6 +41,19 @@ public abstract class BossMob extends PathfinderMob {
         if (respawnPoint == null) {
             Vec3 origin = loadedFromDisk ? legacyRespawnPosition() : position();
             respawnPoint = new Point(level.dimension(), origin, getYRot(), getXRot());
+        }
+    }
+
+    public final void reserveArenaForContainment(ServerLevel level) {
+        if (respawnPoint != null && respawnDelayTicks() > 0) {
+            BossRespawns.reserve(level, this, respawnPoint);
+        }
+    }
+
+    /** Moves the active arena with the boss and retains its original return point. */
+    public void relocateArena(BlockPos pos) {
+        if (hasHome()) {
+            setHomeTo(pos, getHomeRadius());
         }
     }
 

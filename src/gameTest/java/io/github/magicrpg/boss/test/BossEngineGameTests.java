@@ -331,11 +331,20 @@ public final class BossEngineGameTests {
         var boss = test.spawn(DUMMY.get(), origin);
         int delay = 40;
         boss.respawnDelay = delay;
-        boss.setPos(test.absoluteVec(origin.add(4, 0, 4)));
+        var feet = test.absolutePos(local);
+        var moved = test.absolutePos(local.offset(4, 0, 4));
+        boss.setHomeTo(feet, 12);
+        boss.reserveArenaForContainment(level);
+        test.assertTrue(BossRespawns.isArenaReserved(level, DUMMY.get(), feet), "The captured boss reserves its starting arena");
+        test.assertTrue(!BossRespawns.isPending(level, DUMMY.get(), feet), "Capture does not schedule a respawn");
+        boss.setPos(Vec3.atBottomCenterOf(moved));
+        boss.relocateArena(moved);
+        test.assertValueEqual(boss.getHomePosition(), moved, "Release relocates the active arena");
+        test.assertValueEqual(boss.getHomeRadius(), 12, "Relocation retains the arena radius");
         boss.kill(level);
 
-        var feet = test.absolutePos(local);
         test.assertTrue(BossRespawns.isPending(level, DUMMY.get(), feet), "Death schedules the original spawn point");
+        test.assertTrue(!BossRespawns.isArenaReserved(level, DUMMY.get(), feet), "Death releases the original arena reservation");
         test.setBlock(local.below(), Blocks.AIR);
         test.setBlock(local.below().east(), Blocks.COBBLESTONE);
         test.setBlock(local, Blocks.OBSIDIAN);

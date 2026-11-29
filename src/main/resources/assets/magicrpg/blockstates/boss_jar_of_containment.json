@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "magicrpg:block/boss_jar_of_containment" },
+    "facing=east": { "model": "magicrpg:block/boss_jar_of_containment", "y": 90 },
+    "facing=south": { "model": "magicrpg:block/boss_jar_of_containment", "y": 180 },
+    "facing=west": { "model": "magicrpg:block/boss_jar_of_containment", "y": 270 }
+  }
+}

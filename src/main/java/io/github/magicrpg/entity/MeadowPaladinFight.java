@@ -1,5 +1,6 @@
 package io.github.magicrpg.entity;
 
+import io.github.magicrpg.BossSounds;
 import io.github.magicrpg.MagicRpg;
 import io.github.magicrpg.boss.BossAbility;
 import io.github.magicrpg.boss.BossAction;
@@ -14,7 +15,6 @@ import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.phys.Vec3;
 
 public final class MeadowPaladinFight {
@@ -53,11 +53,11 @@ public final class MeadowPaladinFight {
     private static BossAbility<MeadowPaladin> sweep() {
         return attack("paladin_sweep", SWEEP, SWEEP_END, SWEEP_START_RANGE, new BossZone.Cone(4.5, 96), 0)
             .cooldown(47).priority(10)
-            .at(0, BossActions.sound(SoundEvents.IRON_GOLEM_STEP, 1.2F, .72F))
-            .at(14, BossActions.sound(SoundEvents.IRON_GOLEM_REPAIR, .9F, .83F))
+            .at(0, BossActions.sound(BossSounds.PALADIN_STEP, 1.15F, 1.03F))
+            .at(14, BossActions.sound(BossSounds.PALADIN_ARMOR, .9F, 1.08F))
             .during(3, SWEEP_CONTACT - 1, 4, BossActions.warning(ZONE, GOLD_DUST, 32))
             .at(SWEEP_CONTACT, BossAction.all(
-                BossActions.sound(SoundEvents.PLAYER_ATTACK_SWEEP, 1.45F, .69F),
+                BossActions.sound(BossSounds.PALADIN_SWEEP, 1.35F, 1),
                 BossActions.particles(cast -> offset(ZONE.apply(cast), 2.9).add(0, 2.28, 0),
                     ParticleTypes.ELECTRIC_SPARK, 13, new Vec3(.19, .10, .19), .17),
                 BossActions.warning(ZONE, GOLD_DUST, 32),
@@ -74,17 +74,16 @@ public final class MeadowPaladinFight {
             .requires(cast -> cast.lastCompleted().filter(SWEEP_ATTACK.id()::equals).isPresent()
                 || cast.target().orElseThrow().distanceToSqr(cast.boss()) >= 2.6 * 2.6
                 || cast.lastCompleted().isEmpty())
-            .at(0, BossActions.sound(SoundEvents.IRON_GOLEM_REPAIR, 1.1F, .64F))
-            .at(HEW_CONTACT - 7, BossActions.sound(SoundEvents.IRON_GOLEM_STEP, 1.4F, .67F))
+            .at(0, BossActions.sound(BossSounds.PALADIN_ARMOR, 1.1F, .94F))
+            .at(HEW_CONTACT - 7, BossActions.sound(BossSounds.PALADIN_STEP, 1.3F, .96F))
             .during(4, HEW_CONTACT - 1, 4, BossActions.warning(ZONE, GOLD_DUST, 34))
             .at(HEW_CONTACT, BossAction.all(
-                BossActions.sound(SoundEvents.DEEPSLATE_BREAK, 1.55F, .61F),
-                BossActions.sound(SoundEvents.ANVIL_LAND, .5F, .85F),
+                BossActions.sound(BossSounds.PALADIN_HEW, 1.45F, 1),
                 floorBurst(cast -> offset(ZONE.apply(cast), 3.6), 34),
                 BossActions.warning(ZONE, ParticleTypes.ELECTRIC_SPARK, 36),
                 BossActions.hit(ZONE, steel(19, .45))))
             .at(HEW_CONTACT + 3, exposure(HEW_END - 5))
-            .at(HEW_END - 9, BossActions.sound(SoundEvents.IRON_GOLEM_REPAIR, .75F, .72F))
+            .at(HEW_END - 9, BossActions.sound(BossSounds.PALADIN_ARMOR, .75F, 1))
             .build();
     }
 
@@ -92,22 +91,21 @@ public final class MeadowPaladinFight {
         Function<BossContext<MeadowPaladin>, Vec3> center = cast -> ZONE.apply(cast).origin();
         return attack("paladin_resonance", RESONANCE, RESONANCE_END, 5.75, new BossZone.Circle(WAVE_REACH), .95)
             .cooldown(155).priority(30)
-            .at(0, BossActions.sound(SoundEvents.AMETHYST_BLOCK_RESONATE, 1.6F, .63F))
-            .at(19, BossActions.sound(SoundEvents.WARDEN_SONIC_CHARGE, .85F, 1.25F))
+            .at(0, BossActions.sound(BossSounds.PALADIN_RESONANCE_CALL, 1.35F, 1))
+            .at(19, BossActions.sound(BossSounds.PALADIN_RESONANCE_CHARGE, 1, 1))
             .during(3, RESONANCE_CONTACT - 1, 4, BossActions.warning(ZONE, LILAC_DUST, 48))
             .during(10, RESONANCE_CONTACT - 2, 4,
                 BossActions.particles(cast -> cast.boss().position().add(0, 3.35, 0), LILAC_DUST, 10,
                     new Vec3(.45, .28, .45), .02))
             .at(RESONANCE_CONTACT, BossAction.all(
-                BossActions.sound(SoundEvents.WARDEN_SONIC_BOOM, 1.3F, .88F),
-                BossActions.sound(SoundEvents.DEEPSLATE_BREAK, 1.2F, .69F),
+                BossActions.sound(BossSounds.PALADIN_RESONANCE_PULSE, 1.45F, 1),
                 floorBurst(center, 26)))
             .during(RESONANCE_CONTACT, WAVE_END, 1, BossActions.wave(RESONANCE_CONTACT, WAVE_END,
                 WAVE_REACH, .85, 2, center,
                 new BossActions.Damage<>(boss -> boss.damageSources().indirectMagic(boss, boss), 15, .8, true),
                 LILAC_DUST))
             .at(WAVE_END + 1, exposure(RESONANCE_END - 3))
-            .at(RESONANCE_END - 7, BossActions.sound(SoundEvents.AMETHYST_BLOCK_CHIME, .95F, .65F))
+            .at(RESONANCE_END - 7, BossActions.sound(BossSounds.PALADIN_RESONANCE_FADE, .95F, 1))
             .build();
     }
 

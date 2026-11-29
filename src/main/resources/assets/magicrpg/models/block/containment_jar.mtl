@@ -1,0 +1,15 @@
+newmtl glass
+Ka 0 0 0
+map_Kd #glass
+
+newmtl rim
+Ka 0 0 0
+map_Kd #rim
+
+newmtl wood
+Ka 0 0 0
+map_Kd #wood
+
+newmtl seal
+Ka 0.78 0.60 0.42
+map_Kd #seal

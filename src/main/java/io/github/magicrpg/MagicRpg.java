@@ -1,6 +1,7 @@
 package io.github.magicrpg;
 
 import io.github.magicrpg.boss.GroundedEffect;
+import io.github.magicrpg.compat.reforged.LandingAmulet;
 import io.github.magicrpg.compat.reforged.ReforgedIntegration;
 import io.github.magicrpg.compat.reforged.ReforgedSpawnBalance;
 import io.github.magicrpg.compat.tinkerer.CursedSpiritBladeBlock;
@@ -11,12 +12,14 @@ import io.github.magicrpg.entity.CitySentry;
 import io.github.magicrpg.entity.MeadowPaladin;
 import io.github.magicrpg.entity.StarHare;
 import io.github.magicrpg.item.ArmorPouch;
+import io.github.magicrpg.item.CelestialDial;
 import io.github.magicrpg.item.CharredFang;
 import io.github.magicrpg.item.LilacArmor;
 import io.github.magicrpg.item.SummoningSeal;
 import io.github.magicrpg.item.TimeTurner;
 import io.github.magicrpg.menu.ArmorPouchMenu;
 import io.github.magicrpg.network.ArrowRainPayload;
+import io.github.magicrpg.network.LandingAmuletPayload;
 import io.github.magicrpg.network.ScanInventorySlotPayload;
 import io.github.magicrpg.world.IslandExport;
 import io.github.magicrpg.world.LinkedPortalBlock;
@@ -89,6 +92,10 @@ public final class MagicRpg {
         properties -> properties.rarity(Rarity.UNCOMMON));
     public static final DeferredItem<TimeTurner> TIME_TURNER = ITEMS.registerItem("time_turner", TimeTurner::new,
         properties -> properties.stacksTo(1).rarity(Rarity.RARE));
+    public static final DeferredItem<CelestialDial> CELESTIAL_DIAL = ITEMS.registerItem("celestial_dial",
+        CelestialDial::new, properties -> properties.stacksTo(1).rarity(Rarity.RARE));
+    public static final DeferredItem<LandingAmulet> LANDING_AMULET = ITEMS.registerItem("landing_amulet",
+        LandingAmulet::new, properties -> properties.stacksTo(1).rarity(Rarity.UNCOMMON));
     public static final DeferredItem<SummoningSeal> MERCHANT_SEAL = ITEMS.registerItem("ancient_merchant_seal",
         MagicRpg::merchantSeal, properties -> properties.rarity(Rarity.UNCOMMON));
     public static final DeferredItem<Item> LILAC_HELMET = lilacArmor("lilac_helmet", ArmorType.HELMET);
@@ -201,6 +208,7 @@ public final class MagicRpg {
     }
 
     public MagicRpg(IEventBus bus) {
+        BossSounds.register(bus);
         GroundedEffect.register(bus);
         ReforgedSpawnBalance.register(bus);
         CursedSpiritBladeBlock.register();
@@ -208,6 +216,7 @@ public final class MagicRpg {
         IronWastelands.register(bus);
         StormReefs.register(bus);
         WayfarerMirrors.register(bus, BLOCKS, ITEMS);
+        ContainmentJars.register(bus);
         ITEMS.register(bus);
         BLOCKS.register(bus);
         ENTITIES.register(bus);
@@ -218,6 +227,7 @@ public final class MagicRpg {
         bus.addListener(ReforgedIntegration::setup);
         bus.addListener(ScanInventorySlotPayload::register);
         bus.addListener(ArrowRainPayload::register);
+        bus.addListener(LandingAmuletPayload::register);
         NeoForge.EVENT_BUS.addListener(ReforgedIntegration::unlockFieldNotes);
         NeoForge.EVENT_BUS.addListener(ReforgedIntegration::showMatrixStability);
         NeoForge.EVENT_BUS.addListener(TimeTurner::onServerTick);

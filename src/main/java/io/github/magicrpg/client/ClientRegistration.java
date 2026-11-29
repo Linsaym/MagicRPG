@@ -1,10 +1,14 @@
 package io.github.magicrpg.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import io.github.magicrpg.ContainmentJars;
 import io.github.magicrpg.Goldenwood;
 import io.github.magicrpg.IronWastelands;
 import io.github.magicrpg.MagicRpg;
 import io.github.magicrpg.StormReefs;
 import io.github.magicrpg.network.ArrowRainPayload;
+import io.github.magicrpg.network.LandingAmuletPayload;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.IronGolemRenderer;
@@ -19,13 +23,50 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import net.neoforged.neoforge.client.event.RegisterSpecialModelRendererEvent;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import net.neoforged.neoforge.client.settings.KeyConflictContext;
+import net.neoforged.neoforge.client.settings.KeyModifier;
 
 @EventBusSubscriber(modid = MagicRpg.ID, value = Dist.CLIENT)
 public final class ClientRegistration {
+    private static final KeyMapping.Category CONTROLS = new KeyMapping.Category(MagicRpg.id("controls"));
+    private static final KeyMapping LANDING_AMULET = new KeyMapping("key.magicrpg.landing_amulet",
+        KeyConflictContext.IN_GAME, KeyModifier.SHIFT, InputConstants.Type.KEYBOARD, InputConstants.KEY_V, CONTROLS);
+
     private ClientRegistration() {}
+
+    @SubscribeEvent
+    public static void registerControls(RegisterKeyMappingsEvent event) {
+        event.registerCategory(CONTROLS);
+        event.register(LANDING_AMULET);
+    }
+
+    @SubscribeEvent
+    public static void activateLandingAmulet(InputEvent.Key event) {
+        if (event.getAction() == InputConstants.PRESS
+            && LANDING_AMULET.isActiveAndMatches(InputConstants.getKey(event.getKeyEvent()))) {
+            requestLanding();
+        }
+    }
+
+    @SubscribeEvent
+    public static void activateLandingAmulet(InputEvent.MouseButton.Post event) {
+        if (event.getAction() == InputConstants.PRESS
+            && LANDING_AMULET.isActiveAndMatches(InputConstants.Type.MOUSE.getOrCreate(event.getButton()))) {
+            requestLanding();
+        }
+    }
+
+    private static void requestLanding() {
+        var player = Minecraft.getInstance().player;
+        if (player != null && player.isAlive() && !player.isSpectator() && !player.onGround()) {
+            ClientPacketDistributor.sendToServer(LandingAmuletPayload.INSTANCE);
+        }
+    }
 
     @SubscribeEvent
     public static void callArrowRain(InputEvent.InteractionKeyMappingTriggered event) {
@@ -61,6 +102,7 @@ public final class ClientRegistration {
 
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerBlockEntityRenderer(ContainmentJars.BLOCK_ENTITY.get(), ContainmentJarRenderer::new);
         event.registerEntityRenderer(Goldenwood.SPROUT.get(),
             context -> new WoodlandRenderer<>(context, WoodlandModel.Shape.SPROUT, 0.38F));
         event.registerEntityRenderer(Goldenwood.GUARDIAN.get(),
@@ -92,6 +134,11 @@ public final class ClientRegistration {
             context -> new WastelandZombieRenderer(context, WastelandZombieLayers.HOLLOWED));
         event.registerEntityRenderer(IronWastelands.ZOMBIE_THAUMATURGE.get(),
             context -> new WastelandZombieRenderer(context, WastelandZombieLayers.THAUMATURGE));
+    }
+
+    @SubscribeEvent
+    public static void registerSpecialModels(RegisterSpecialModelRendererEvent event) {
+        event.register(MagicRpg.id("jar_creature"), ContainmentJarItemRenderer.Unbaked.CODEC);
     }
 
     @SubscribeEvent

@@ -1,0 +1,9 @@
+{
+  "required": true,
+  "package": "io.github.magicrpg.mixin",
+  "mixins": ["JarCreatureSound"],
+  "client": ["JarEntityRenderDispatcherMixin"],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

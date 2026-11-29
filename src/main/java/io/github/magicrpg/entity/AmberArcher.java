@@ -1,5 +1,6 @@
 package io.github.magicrpg.entity;
 
+import io.github.magicrpg.BossSounds;
 import io.github.magicrpg.boss.BossFight;
 import io.github.magicrpg.boss.BossMob;
 import java.util.Comparator;
@@ -9,7 +10,7 @@ import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.Difficulty;
@@ -88,6 +89,11 @@ public final class AmberArcher extends BossMob {
         setHomeTo(post, 15);
     }
 
+    @Override
+    public void relocateArena(BlockPos pos) {
+        guard(pos);
+    }
+
     boolean inCourtyard(Vec3 at) {
         if (post == null) {
             return false;
@@ -159,13 +165,28 @@ public final class AmberArcher extends BossMob {
     }
 
     @Override
+    public SoundSource getSoundSource() {
+        return SoundSource.HOSTILE;
+    }
+
+    @Override
+    protected @Nullable SoundEvent getAmbientSound() {
+        return getTarget() == null ? BossSounds.ARCHER_AMBIENT : null;
+    }
+
+    @Override
+    public int getAmbientSoundInterval() {
+        return 180;
+    }
+
+    @Override
     protected SoundEvent getHurtSound(DamageSource source) {
-        return SoundEvents.BAMBOO_WOOD_HIT;
+        return BossSounds.ARCHER_HURT;
     }
 
     @Override
     protected SoundEvent getDeathSound() {
-        return SoundEvents.BAMBOO_WOOD_BREAK;
+        return BossSounds.ARCHER_DEATH;
     }
 
     @Override

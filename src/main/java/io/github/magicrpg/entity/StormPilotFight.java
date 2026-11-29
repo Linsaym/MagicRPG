@@ -1,5 +1,6 @@
 package io.github.magicrpg.entity;
 
+import io.github.magicrpg.BossSounds;
 import io.github.magicrpg.MagicRpg;
 import io.github.magicrpg.boss.BossAbility;
 import io.github.magicrpg.boss.BossActions;
@@ -11,7 +12,6 @@ import java.util.function.Function;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.Identifier;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.phys.Vec3;
 
 public final class StormPilotFight {
@@ -49,7 +49,7 @@ public final class StormPilotFight {
         Function<BossContext<StormPilot>, BossZone.Placed> zone = c -> c.recall(LINE_ZONE).orElseThrow();
         return BossAbility.<StormPilot>builder(MagicRpg.id("storm_pilot_lightning"), LINE_DURATION)
             .priority(10).cooldown(69).animation(LINE_CLIP)
-            .at(0, BossActions.sound(SoundEvents.AMETHYST_BLOCK_RESONATE, .85F, .7F))
+            .at(0, BossActions.sound(BossSounds.PILOT_LIGHTNING_CHARGE, 1.55F, 1))
             .at(LINE_LOCK, c -> {
                 var target = c.target().orElseGet(c.boss()::getTarget);
                 if (target == null) {
@@ -61,7 +61,7 @@ public final class StormPilotFight {
             })
             .during(LINE_LOCK, LINE_CONTACT - 1, 3, BossActions.warning(zone, ParticleTypes.ELECTRIC_SPARK, 48))
             .at(LINE_CONTACT, BossActions.warning(zone, ParticleTypes.END_ROD, 64))
-            .at(LINE_CONTACT, BossActions.sound(SoundEvents.LIGHTNING_BOLT_IMPACT, 1, 1.25F))
+            .at(LINE_CONTACT, BossActions.sound(BossSounds.PILOT_LIGHTNING_STRIKE, 1.6F, 1))
             .at(LINE_CONTACT, BossActions.hit(zone, magicDamage(14, .45)))
             .build();
     }
@@ -69,10 +69,10 @@ public final class StormPilotFight {
     private static BossAbility<StormPilot> surf() {
         return BossAbility.<StormPilot>builder(MagicRpg.id("storm_pilot_surf"), SURF_DURATION)
             .priority(20).cooldown(155).animation(SURF_CLIP)
-            .at(0, BossActions.sound(SoundEvents.CONDUIT_AMBIENT, 1.4F, .8F))
+            .at(0, BossActions.sound(BossSounds.PILOT_SURF_RISE, 1.5F, 1))
             .during(0, SURF_CONTACT - 1, 4, BossActions.warning(
                 c -> SURF_SOURCE.at(c.boss().position(), 0, 1), SPRAY, 24))
-            .at(SURF_CONTACT, BossActions.sound(SoundEvents.GENERIC_SPLASH, 1.7F, .65F))
+            .at(SURF_CONTACT, BossActions.sound(BossSounds.PILOT_SURF_BREAK, 1.65F, 1))
             .during(SURF_CONTACT, SURF_END, 2, BossActions.wave(SURF_CONTACT, SURF_END, StormPilot.ARENA_RADIUS, 1.15,
                 .68, c -> c.boss().position(), magicDamage(10, .65), SPRAY))
             .build();
@@ -84,12 +84,12 @@ public final class StormPilotFight {
         return BossAbility.<StormPilot>builder(MagicRpg.id("storm_pilot_eye"), EYE_DURATION)
             .priority(30).cooldown(180).animation(EYE_CLIP)
             .at(0, c -> c.damageMultiplier(SHELL, .25F, EYE_CONTACT, BossContext.Scope.CAST))
-            .at(0, BossActions.sound(SoundEvents.CONDUIT_ACTIVATE, 1.2F, .65F))
+            .at(0, BossActions.sound(BossSounds.PILOT_EYE_CHARGE, 1.6F, 1))
             .during(0, EYE_CONTACT - 1, 4, BossActions.warning(zone, ParticleTypes.SOUL_FIRE_FLAME, 80))
             .during(0, EYE_CONTACT - 1, 6, BossActions.particles(c -> c.boss().position().add(0, 2, 0),
                 ParticleTypes.ELECTRIC_SPARK, 12, new Vec3(.85, .7, .7), .07))
             .at(EYE_CONTACT, BossActions.warning(zone, ParticleTypes.ELECTRIC_SPARK, 96))
-            .at(EYE_CONTACT, BossActions.sound(SoundEvents.GUARDIAN_ATTACK, 1.5F, .75F))
+            .at(EYE_CONTACT, BossActions.sound(BossSounds.PILOT_EYE_BURST, 1.7F, 1))
             .at(EYE_CONTACT, BossActions.hit(zone, magicDamage(18, .35)))
             .at(EYE_CONTACT, c -> c.damageMultiplier(SHELL, 1.5F, EYE_DURATION - EYE_CONTACT, BossContext.Scope.CAST))
             .build();

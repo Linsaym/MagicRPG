@@ -51,6 +51,9 @@ public final class StormBell extends Item {
         if (!server.getEntitiesOfClass(StormPilot.class, new AABB(perch).inflate(2), pilot -> !pilot.isRemoved()).isEmpty()) {
             return refuse(player, "busy");
         }
+        if (BossRespawns.isArenaReserved(server, StormReefs.STORM_PILOT.get(), perch)) {
+            return refuse(player, "bound");
+        }
         if (BossRespawns.isPending(server, StormReefs.STORM_PILOT.get(), perch)) {
             return refuse(player, "returning");
         }

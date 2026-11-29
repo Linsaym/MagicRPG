@@ -31,8 +31,10 @@ public final class ReforgedIntegration {
     private static final String ASH_HOUND_RESEARCH = "MAGICRPG_ASH_HOUND";
     static final String FANG_RESEARCH = "MAGICRPG_CHARRED_FANG";
     static final String MEADOWS_RESEARCH = "MAGICRPG_LILAC_MEADOWS";
-    private static final String INVENTORY_SCANNING_RESEARCH = "MAGICRPG_INVENTORY_SCANNING";
+    static final String INVENTORY_SCANNING_RESEARCH = "MAGICRPG_INVENTORY_SCANNING";
     private static final String WOODEN_DOORS_RESEARCH = "MAGICRPG_WOODEN_DOORS";
+    private static final String CELESTIAL_DIAL_RESEARCH = "MAGICRPG_CELESTIAL_DIAL";
+    private static final String LANDING_AMULET_RESEARCH = "MAGICRPG_LANDING_AMULET";
     private static final String RECIPE = "magicrpg:ash_hound_seal";
 
     private ReforgedIntegration() {}
@@ -53,6 +55,7 @@ public final class ReforgedIntegration {
         WayfarerMirrorMagic.registerAspects();
         TimeTurnerMagic.registerAspects();
         MeadowEquipmentMagic.registerAspects();
+        ContainmentJarMagic.registerAspects();
         AspectSync.addRegistrar(registry -> {
             registry.register(MagicRpg.FANG.get(), new AspectList().add(Aspect.BEAST, 2).add(Aspect.FIRE, 2));
             registry.register(MagicRpg.SEAL.get(), new AspectList()
@@ -74,6 +77,10 @@ public final class ReforgedIntegration {
             registry.register(MagicRpg.STAR_PRISM.get(), new AspectList().add(Aspect.LIGHT, 5).add(Aspect.ORDER, 3));
             registry.register(MagicRpg.RESONANCE_COIL.get(), new AspectList().add(Aspect.METAL, 4).add(Aspect.ENERGY, 3));
             registry.register(MagicRpg.CITY_SEAL.get(), new AspectList().add(Aspect.ORDER, 5).add(Aspect.METAL, 3));
+            registry.register(MagicRpg.CELESTIAL_DIAL.get(), new AspectList()
+                .add(Aspect.LIGHT, 6).add(Aspect.MECHANISM, 5).add(Aspect.MAGIC, 4));
+            registry.register(MagicRpg.LANDING_AMULET.get(), new AspectList()
+                .add(Aspect.TRAVEL, 6).add(Aspect.FLIGHT, 5).add(Aspect.MAGIC, 4));
             registry.registerEntity(MagicRpg.ASH_HOUND.get(), new AspectList()
                 .add(Aspect.BEAST, 4).add(Aspect.FIRE, 3).add(Aspect.ENTROPY, 2).add(Aspect.MOTION, 2));
         });
@@ -94,6 +101,12 @@ public final class ReforgedIntegration {
             .setAutoUnlock()
             .setPages(page(INVENTORY_SCANNING_RESEARCH, 1))
             .registerResearchItem();
+
+        diary(CELESTIAL_DIAL_RESEARCH, MagicRpg.CELESTIAL_DIAL.getId().toString(), INVENTORY_SCANNING_RESEARCH,
+            0, -2, Aspect.LIGHT, Aspect.ORDER, page(CELESTIAL_DIAL_RESEARCH, 1));
+        diary(LANDING_AMULET_RESEARCH, MagicRpg.LANDING_AMULET.getId().toString(), INVENTORY_SCANNING_RESEARCH,
+            -2, 0, Aspect.TRAVEL, Aspect.FLIGHT, page(LANDING_AMULET_RESEARCH, 1));
+        ContainmentJarMagic.registerResearch();
 
         var silverwoodDoor = MagicRpg.SILVERWOOD_DOOR.getId();
         var greatwoodDoor = MagicRpg.GREATWOOD_DOOR.getId();

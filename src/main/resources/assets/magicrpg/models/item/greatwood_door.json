@@ -2,5 +2,10 @@
   "parent": "minecraft:item/generated",
   "textures": {
     "layer0": "magicrpg:item/greatwood_door"
+  },
+  "display": {
+    "gui": {
+      "scale": [0.9, 0.9, 0.9]
+    }
   }
 }
