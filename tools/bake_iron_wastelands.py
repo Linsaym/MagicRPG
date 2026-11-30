@@ -6,6 +6,7 @@ import bake_goldenwood as island
 from bake_goldenwood import AIR, box, get_block, material, mix, set_block
 
 FLOOR = 104
+MERIDIAN_POST = (20, 45)
 ASH = material("magicrpg:ashen_soil")
 RUST = material("magicrpg:rusted_iron")
 PLATES = material("magicrpg:metal_plates")
@@ -362,6 +363,37 @@ def wrecks():
             set_block(x, y + 1, z, SCRAP if sample < 4 else SLAB if sample < 7 else RUST)
 
 
+def meridian_court():
+    cx, cz = MERIDIAN_POST
+    street(8, cz - 2, cx - 7, cz + 2, "x")
+    for x in range(cx - 11, cx + 12):
+        for z in range(cz - 11, cz + 12):
+            dx, dz = x - cx, z - cz
+            radius = hypot(dx, dz)
+            if radius > 11:
+                continue
+            if SURFACE.get((x, z)) != FLOOR:
+                raise ValueError(f"Meridian court leaves the level ground at {(x, z)}")
+
+            if radius <= 2.8:
+                stone = GRATE if 0 < radius and abs(dx) == abs(dz) else PLATES
+            elif radius >= 10.1 or dx == 0 or dz == 0:
+                stone = COPPER
+            elif abs(dx) == abs(dz):
+                stone = TILE
+            else:
+                stone = PAVING if x < cx else MACHINE
+            set_block(x, FLOOR - 1, z, MASONRY)
+            set_block(x, FLOOR, z, stone)
+            set_block(x, FLOOR + 1, z, AIR)
+
+    for dx, dz in ((-11, -3), (-11, 3), (0, -11), (11, 0), (0, 11)):
+        x, z = cx + dx, cz + dz
+        box(x, FLOOR, z, x, FLOOR + 2, z, MASONRY)
+        set_block(x, FLOOR + 2, z, COPPER)
+        set_block(x, FLOOR + 3, z, LAMP)
+
+
 def inhabitants():
     for name, points in MOBS.items():
         width, height = DIMENSIONS[name]
@@ -402,5 +434,6 @@ if __name__ == "__main__":
     city()
     street_details()
     wrecks()
+    meridian_court()
     inhabitants()
     island.export(allow_inhabitants=True)

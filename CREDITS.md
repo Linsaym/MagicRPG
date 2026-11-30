@@ -4,11 +4,16 @@
 
 **Lev (Linsaym)** — автор и разработчик MagicRPG, аддона для Thaumcraft 4: Reforged. [Репозиторий MagicRPG](https://github.com/Linsaym/MagicRPG).
 
+## Звуки боссов
+
+В звуках удара Паладина-хранителя и волны Лоцмана бури использованы записи Freesound под [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+
+- Для удара Паладина-хранителя — [касание клинка, Foxfire-](https://freesound.org/people/Foxfire-/sounds/844258/), [удар камня, kasparsj](https://freesound.org/people/kasparsj/sounds/513694/), [звон наковальни, ldezem](https://freesound.org/people/ldezem/sounds/386114/) и [россыпь камней, Nox_Sound](https://freesound.org/people/Nox_Sound/sounds/567701/).
+- Для волны Лоцмана бури — [прибой, amholma](https://freesound.org/people/amholma/sounds/376799/), [корабельный колокол, Sojan](https://freesound.org/people/Sojan/sounds/353233/) и [электрический разряд, BMacZero](https://freesound.org/people/BMacZero/sounds/94132/).
+
 ## Thaumcraft
 
 Спасибо **Azanor (Azanor13)** за оригинальный Thaumcraft и его систему аспектов, исследований и Таумономикон, на которых строится магическая часть аддона. [Thaumcraft 4.2.3.5 на CurseForge](https://www.curseforge.com/minecraft/mc-mods/thaumcraft/files/2227552).
-
-Спасибо **CovertJaguar**, **Dan Scott**, **Lorc**, **bonemouse**, **Scott Killen**, **Rorax** и **chicken_bones**. Reforged перечисляет их среди участников, отмеченных в оригинальном Thaumcraft. [Благодарности Reforged](https://github.com/notlikethiss/thaumcraft-4-reforged/blob/26.3/README.md#credits).
 
 ## Thaumcraft 4: Reforged
 

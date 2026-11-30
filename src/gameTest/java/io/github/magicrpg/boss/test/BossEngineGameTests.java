@@ -1,6 +1,8 @@
 package io.github.magicrpg.boss.test;
 
 import com.mojang.authlib.GameProfile;
+import io.github.magicrpg.Goldenwood;
+import io.github.magicrpg.IronWastelands;
 import io.github.magicrpg.StormReefs;
 import io.github.magicrpg.boss.BossAbility;
 import io.github.magicrpg.boss.BossAction;
@@ -18,12 +20,16 @@ import io.github.magicrpg.boss.animation.AnimationPlayer;
 import io.github.magicrpg.boss.animation.BoneTransform;
 import io.github.magicrpg.boss.animation.Curve;
 import io.github.magicrpg.boss.animation.KeyframeTrack;
+import io.github.magicrpg.entity.MeridianKeeper;
+import io.github.magicrpg.entity.MeridianKeeperFight;
 import io.github.magicrpg.entity.StormPilotFight;
+import io.github.magicrpg.item.AmberBinding;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
+import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
@@ -67,17 +73,20 @@ public final class BossEngineGameTests {
     private static final DeferredHolder<EntityType<?>, EntityType<DummyBoss>> DUMMY =
         ENTITIES.register("dummy", key -> EntityType.Builder.of(DummyBoss::new, MobCategory.MISC)
             .sized(.8F, 2).build(ResourceKey.create(Registries.ENTITY_TYPE, key)));
-    private static final Map<String, Consumer<GameTestHelper>> TESTS = Map.of(
-        "geometry_and_animation", BossEngineGameTests::geometryAndAnimation,
-        "scheduling_and_combos", BossEngineGameTests::schedulingAndCombos,
-        "phase_and_cleanup", BossEngineGameTests::phaseAndCleanup,
-        "movement_and_wave", BossEngineGameTests::movementAndWave,
-        "expiry_and_reset", BossEngineGameTests::expiryAndReset,
-        "player_targeting", BossEngineGameTests::playerTargeting,
-        "player_pin", BossEngineGameTests::playerPin,
-        "storm_pilot_eye", BossEngineGameTests::stormPilotEye,
-        "boss_respawn", BossEngineGameTests::bossRespawn,
-        "boss_grounding", BossEngineGameTests::bossGrounding
+    private static final Map<String, Consumer<GameTestHelper>> TESTS = Map.ofEntries(
+        Map.entry("geometry_and_animation", BossEngineGameTests::geometryAndAnimation),
+        Map.entry("scheduling_and_combos", BossEngineGameTests::schedulingAndCombos),
+        Map.entry("phase_and_cleanup", BossEngineGameTests::phaseAndCleanup),
+        Map.entry("movement_and_wave", BossEngineGameTests::movementAndWave),
+        Map.entry("expiry_and_reset", BossEngineGameTests::expiryAndReset),
+        Map.entry("player_targeting", BossEngineGameTests::playerTargeting),
+        Map.entry("player_pin", BossEngineGameTests::playerPin),
+        Map.entry("storm_pilot_eye", BossEngineGameTests::stormPilotEye),
+        Map.entry("meridian_keeper_eclipse", BossEngineGameTests::meridianKeeperEclipse),
+        Map.entry("meridian_keeper_last_hour", BossEngineGameTests::meridianKeeperLastHour),
+        Map.entry("meridian_keeper_last_hour_interrupt", BossEngineGameTests::meridianKeeperLastHourInterrupt),
+        Map.entry("boss_respawn", BossEngineGameTests::bossRespawn),
+        Map.entry("boss_grounding", BossEngineGameTests::bossGrounding)
     );
 
     static {
@@ -94,8 +103,9 @@ public final class BossEngineGameTests {
                 new TestEnvironmentDefinition.SetDifficulty(Difficulty.NORMAL));
             TESTS.keySet().forEach(name -> {
                 var function = ResourceKey.create(Registries.TEST_FUNCTION, id(name));
+                int timeout = name.startsWith("meridian_keeper_last_hour") ? 240 : 100;
                 event.registerTest(id(name), new FunctionGameTestInstance(function,
-                    new TestData<>(environment, id("arena"), 100, 0, true)));
+                    new TestData<>(environment, id("arena"), timeout, 0, true)));
             });
         });
     }
@@ -312,6 +322,107 @@ public final class BossEngineGameTests {
             }
             test.succeed();
         });
+    }
+
+    private static void meridianKeeperEclipse(GameTestHelper test) {
+        var keeper = test.spawn(IronWastelands.MERIDIAN_KEEPER.get(), new Vec3(5.5, 1, 5.5));
+        var origin = keeper.position();
+        var cardinal = addPlayer(test, "cardinal", origin.add(4, 0, 0), GameType.SURVIVAL);
+        var diagonal = addPlayer(test, "diagonal", origin.add(3, 0, 3), GameType.SURVIVAL);
+        keeper.setTarget(cardinal);
+        keeper.setHealth(keeper.getMaxHealth() / 2);
+
+        test.runAfterDelay(MeridianKeeperFight.ECLIPSE_FIRST + 6, () -> {
+            test.assertValueEqual(keeper.animationCue().clip(), MeridianKeeperFight.ECLIPSE_CLIP,
+                "Half health opens the eclipse");
+            test.assertTrue(cardinal.getHealth() < 20F, "The first cross hits the cardinal line");
+            test.assertValueEqual(diagonal.getHealth(), 20F, "The first cross leaves the diagonal clear");
+        });
+        test.runAfterDelay(MeridianKeeperFight.ECLIPSE_SECOND + 6, () -> {
+            try {
+                test.assertTrue(diagonal.getHealth() < 20F, "The second cross sweeps the diagonal");
+                test.assertValueEqual(cardinal.getHealth(), diagonal.getHealth(),
+                    "Each position is struck by one cross only");
+            } finally {
+                for (var player : List.of(cardinal, diagonal)) {
+                    test.getLevel().removePlayerImmediately(player, Entity.RemovalReason.DISCARDED);
+                }
+            }
+            test.succeed();
+        });
+    }
+
+    private static void meridianKeeperLastHour(GameTestHelper test) {
+        var keeper = test.spawn(IronWastelands.MERIDIAN_KEEPER.get(), new Vec3(5.5, 1, 5.5));
+        var origin = keeper.position();
+        var archer = addPlayer(test, "plain_bow", origin.add(4, 0, 0), GameType.SURVIVAL);
+        var partner = addPlayer(test, "with_totem", origin.add(0, 0, -4), GameType.SURVIVAL);
+        var late = addPlayer(test, "late_arrival", origin.add(2, 0, 4), GameType.SPECTATOR);
+        keeper.setTarget(archer);
+        float halfHealth = keeper.getMaxHealth() / 2;
+        keeper.setHealth(halfHealth);
+
+        test.startSequence()
+            .thenWaitUntil(() -> test.assertValueEqual(keeper.animationCue().clip(), MeridianKeeperFight.LAST_HOUR_CLIP,
+                "The Last Hour follows the eclipse"))
+            .thenExecute(() -> {
+                archer.setHealth(archer.getMaxHealth());
+                partner.setHealth(partner.getMaxHealth());
+                partner.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.TOTEM_OF_UNDYING));
+                shootAtKeeper(test, archer, keeper, new ItemStack(Items.BOW));
+                late.setGameMode(GameType.SURVIVAL);
+            })
+            .thenExecuteAfter(MeridianKeeperFight.LAST_HOUR_CONTACT - 4, () -> {
+                test.assertTrue(keeper.getHealth() < halfHealth, "The ordinary arrow hit the Keeper");
+                test.assertValueEqual(keeper.animationCue().clip(), MeridianKeeperFight.LAST_HOUR_CLIP,
+                    "An ordinary arrow does not cancel the charge");
+                test.assertTrue(archer.isAlive() && partner.isAlive(), "The cast waits through its warning");
+            })
+            .thenExecuteAfter(8, () -> {
+                try {
+                    test.assertTrue(!archer.isAlive() && !partner.isAlive(),
+                        "The completed cast kills both warned players, including the totem holder");
+                    test.assertTrue(late.isAlive(), "A player who entered after the warning is spared");
+                } finally {
+                    for (var player : List.of(archer, partner, late)) {
+                        test.getLevel().removePlayerImmediately(player, Entity.RemovalReason.DISCARDED);
+                    }
+                }
+            })
+            .thenSucceed();
+    }
+
+    private static void meridianKeeperLastHourInterrupt(GameTestHelper test) {
+        var keeper = test.spawn(IronWastelands.MERIDIAN_KEEPER.get(), new Vec3(5.5, 1, 5.5));
+        var archer = addPlayer(test, "amber_bow", keeper.position().add(4, 0, 0), GameType.SURVIVAL);
+        keeper.setTarget(archer);
+        keeper.setHealth(keeper.getMaxHealth() / 2);
+
+        test.startSequence()
+            .thenWaitUntil(() -> test.assertValueEqual(keeper.animationCue().clip(), MeridianKeeperFight.LAST_HOUR_CLIP,
+                "The Keeper begins charging the Last Hour"))
+            .thenExecuteAfter(MeridianKeeperFight.LAST_HOUR_CONTACT - 12,
+                () -> shootAtKeeper(test, archer, keeper, new ItemStack(Goldenwood.AMBER_BOW.get())))
+            .thenExecuteAfter(8, () -> {
+                test.assertTrue(AmberBinding.isBound(keeper), "An Amber Bow shot immobilizes the Keeper");
+                test.assertTrue(keeper.animationCue().clip() != MeridianKeeperFight.LAST_HOUR_CLIP,
+                    "Binding interrupts the charge before contact");
+            })
+            .thenExecuteAfter(8, () -> {
+                try {
+                    test.assertTrue(archer.isAlive(), "The interrupted cast never hits");
+                } finally {
+                    test.getLevel().removePlayerImmediately(archer, Entity.RemovalReason.DISCARDED);
+                }
+            })
+            .thenSucceed();
+    }
+
+    private static void shootAtKeeper(GameTestHelper test, FakePlayer archer, MeridianKeeper keeper, ItemStack bow) {
+        archer.setItemInHand(InteractionHand.MAIN_HAND, bow);
+        archer.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.ARROW));
+        archer.lookAt(EntityAnchorArgument.Anchor.EYES, keeper.getBoundingBox().getCenter());
+        bow.releaseUsing(test.getLevel(), archer, bow.getUseDuration(archer) - 20);
     }
 
     private static FakePlayer addPlayer(GameTestHelper test, String name, Vec3 at, GameType mode) {

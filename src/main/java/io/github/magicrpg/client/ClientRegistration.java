@@ -88,6 +88,7 @@ public final class ClientRegistration {
         event.registerLayerDefinition(StarHareModel.LAYER, StarHareModel::createLayer);
         event.registerLayerDefinition(PaladinModel.LAYER, PaladinModel::createLayer);
         event.registerLayerDefinition(StormPilotModel.LAYER, StormPilotModel::createLayer);
+        event.registerLayerDefinition(MeridianKeeperModel.LAYER, MeridianKeeperModel::createLayer);
         for (var shape : CitySentryModel.Shape.values()) {
             event.registerLayerDefinition(shape.layer, () -> CitySentryModel.createLayer(shape));
         }
@@ -119,6 +120,7 @@ public final class ClientRegistration {
         event.registerEntityRenderer(MagicRpg.STAR_HARE.get(), StarHareRenderer::new);
         event.registerEntityRenderer(MagicRpg.MEADOW_PALADIN.get(), PaladinRenderer::new);
         event.registerEntityRenderer(StormReefs.STORM_PILOT.get(), StormPilotRenderer::new);
+        event.registerEntityRenderer(IronWastelands.MERIDIAN_KEEPER.get(), MeridianKeeperRenderer::new);
         event.registerEntityRenderer(MagicRpg.CITY_STONE_GUARD.get(),
             context -> new CitySentryRenderer(context, CitySentryModel.Shape.STONE));
         event.registerEntityRenderer(MagicRpg.HOLLOW_ARMOR.get(),

@@ -1,6 +1,5 @@
 package io.github.magicrpg.entity;
 
-import io.github.magicrpg.BossSounds;
 import io.github.magicrpg.MagicRpg;
 import io.github.magicrpg.boss.BossAbility;
 import io.github.magicrpg.boss.BossAction;
@@ -16,6 +15,7 @@ import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
@@ -54,33 +54,31 @@ public final class AmberArcherFight {
         .priority(30).cooldown(180).animation(BIND_CLIP)
         .requires(c -> c.target().filter(target -> c.boss().hasLineOfSight(target)).isPresent())
         .during(0, RELEASE - 1, 1, BossActions.pinPlayer())
-        .at(0, BossActions.sound(BossSounds.ARCHER_BIND, 1.45F, 1))
+        .at(0, BossActions.sound(SoundEvents.ROOTED_DIRT_BREAK, 1.65F, .65F))
         .during(0, RELEASE - 4, 4, c -> ROOTS.forEach(root -> root.run(c)))
         .at(0, BossActions.particles(c -> target(c).position().add(0, .23, 0),
             ParticleTypes.WAX_ON, 14, new Vec3(.32, .19, .32), .015))
         .during(FIRST_SHOT, LAST_SHOT, SHOT_INTERVAL, BossAction.all(
-            BossActions.sound(BossSounds.ARCHER_BOUND_SHOT, 1.45F, 1), AmberArcherFight::shootBoundTarget))
-        .at(RELEASE, BossActions.sound(BossSounds.ARCHER_BIND_BREAK, 1.15F, 1))
+            BossActions.sound(SoundEvents.ARROW_SHOOT, 1.5F, .68F), AmberArcherFight::shootBoundTarget))
+        .at(RELEASE, BossActions.sound(SoundEvents.AMETHYST_BLOCK_BREAK, .9F, .85F))
         .build();
 
     private static final BossAbility<AmberArcher> FAN = BossAbility.<AmberArcher>builder(FAN_ID, FAN_END)
         .priority(20).cooldown(88).animation(FAN_CLIP)
         .requires(c -> c.boss().onGround() && c.target().filter(target ->
             c.boss().distanceToSqr(target) <= 3.2 * 3.2 && c.boss().hasLineOfSight(target)).isPresent())
-        .at(0, BossAction.all(AmberArcherFight::aimFan,
-            BossActions.sound(BossSounds.ARCHER_FAN_DRAW, 1.2F, 1)))
+        .at(0, BossAction.all(AmberArcherFight::aimFan, BossActions.sound(SoundEvents.BAMBOO_WOOD_HIT, 1.3F, .65F)))
         .at(FAN_SHOT, BossAction.all(AmberArcherFight::shootFan,
-            BossActions.sound(BossSounds.ARCHER_FAN_SHOT, 1.35F, 1)))
+            BossActions.sound(SoundEvents.CROSSBOW_SHOOT, 1.3F, 1.35F)))
         .build();
 
     private static final BossAbility<AmberArcher> RAIN = BossAbility.<AmberArcher>builder(
             MagicRpg.id("amber_archer_rain"), RAIN_END)
         .priority(10).cooldown(105).animation(RAIN_CLIP)
-        .at(0, BossActions.sound(BossSounds.ARCHER_RAIN_CHARGE, 1.3F, 1))
+        .at(0, BossActions.sound(SoundEvents.AMETHYST_BLOCK_CHIME, 1.2F, 1.3F))
         .at(RAIN_LAUNCH, BossAction.all(AmberArcherFight::launchRain,
-            BossActions.sound(BossSounds.ARCHER_RAIN_LAUNCH, 1.3F, 1)))
+            BossActions.sound(SoundEvents.ARROW_SHOOT, 1.1F, 1.45F)))
         .during(RAIN_LAUNCH, RAIN_FALL + 2, 4, AmberArcherFight::warnRain)
-        .at(RAIN_FALL, BossActions.sound(BossSounds.ARCHER_RAIN_FALL, 1.45F, 1))
         .at(RAIN_FALL, AmberArcherFight::dropRain)
         .build();
 

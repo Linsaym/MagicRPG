@@ -33,8 +33,6 @@ public final class ReforgedIntegration {
     static final String MEADOWS_RESEARCH = "MAGICRPG_LILAC_MEADOWS";
     static final String INVENTORY_SCANNING_RESEARCH = "MAGICRPG_INVENTORY_SCANNING";
     private static final String WOODEN_DOORS_RESEARCH = "MAGICRPG_WOODEN_DOORS";
-    private static final String CELESTIAL_DIAL_RESEARCH = "MAGICRPG_CELESTIAL_DIAL";
-    private static final String LANDING_AMULET_RESEARCH = "MAGICRPG_LANDING_AMULET";
     private static final String RECIPE = "magicrpg:ash_hound_seal";
 
     private ReforgedIntegration() {}
@@ -102,10 +100,6 @@ public final class ReforgedIntegration {
             .setPages(page(INVENTORY_SCANNING_RESEARCH, 1))
             .registerResearchItem();
 
-        diary(CELESTIAL_DIAL_RESEARCH, MagicRpg.CELESTIAL_DIAL.getId().toString(), INVENTORY_SCANNING_RESEARCH,
-            0, -2, Aspect.LIGHT, Aspect.ORDER, page(CELESTIAL_DIAL_RESEARCH, 1));
-        diary(LANDING_AMULET_RESEARCH, MagicRpg.LANDING_AMULET.getId().toString(), INVENTORY_SCANNING_RESEARCH,
-            -2, 0, Aspect.TRAVEL, Aspect.FLIGHT, page(LANDING_AMULET_RESEARCH, 1));
         ContainmentJarMagic.registerResearch();
 
         var silverwoodDoor = MagicRpg.SILVERWOOD_DOOR.getId();
@@ -138,8 +132,8 @@ public final class ReforgedIntegration {
         MeadowEquipmentMagic.registerResearchAndRecipes();
         WayfarerMirrorMagic.registerResearchAndRecipes();
         GoldenwoodMagic.registerResearchAndRecipe();
-        IronWastelandsMagic.registerResearch();
-        StormReefsMagic.registerResearchAndRecipe();
+        IronWastelandsMagic.registerResearchAndRecipe();
+        StormReefsMagic.registerResearchAndRecipes();
     }
 
     static void diary(String key, String icon, String parent, int x, int y, Aspect first, Aspect second,

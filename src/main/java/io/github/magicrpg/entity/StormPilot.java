@@ -1,6 +1,5 @@
 package io.github.magicrpg.entity;
 
-import io.github.magicrpg.BossSounds;
 import io.github.magicrpg.boss.BossFight;
 import io.github.magicrpg.boss.BossMob;
 import java.util.UUID;
@@ -8,8 +7,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.Difficulty;
@@ -148,31 +145,6 @@ public final class StormPilot extends BossMob {
     @Override
     public PushReaction getPistonPushReaction() {
         return PushReaction.IGNORE_ENTITY;
-    }
-
-    @Override
-    public SoundSource getSoundSource() {
-        return SoundSource.HOSTILE;
-    }
-
-    @Override
-    protected @Nullable SoundEvent getAmbientSound() {
-        return getTarget() == null ? BossSounds.PILOT_AMBIENT : null;
-    }
-
-    @Override
-    public int getAmbientSoundInterval() {
-        return 180;
-    }
-
-    @Override
-    protected SoundEvent getHurtSound(DamageSource source) {
-        return BossSounds.PILOT_HURT;
-    }
-
-    @Override
-    protected SoundEvent getDeathSound() {
-        return BossSounds.PILOT_DEATH;
     }
 
     @Override
