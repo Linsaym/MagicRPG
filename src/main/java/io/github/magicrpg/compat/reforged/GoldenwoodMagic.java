@@ -1,6 +1,8 @@
 package io.github.magicrpg.compat.reforged;
 
 import static io.github.magicrpg.compat.reforged.ReforgedIntegration.diary;
+import static io.github.magicrpg.compat.reforged.ReforgedIntegration.fieldNotes;
+import static io.github.magicrpg.compat.reforged.ReforgedIntegration.mergeResearch;
 import static io.github.magicrpg.compat.reforged.ReforgedIntegration.page;
 
 import io.github.magicrpg.Goldenwood;
@@ -48,20 +50,18 @@ public final class GoldenwoodMagic {
     private GoldenwoodMagic() {}
 
     static void registerResearchAndRecipe() {
-        diary(ENTRY, "thaumcraft:amber_block", ReforgedIntegration.FANG_RESEARCH, 6, 2,
-            Aspect.FIRE, Aspect.ORDER, page(ENTRY, 1), page(ENTRY, 2));
-        diary(INHABITANTS, "magicrpg:golden_resin", ENTRY, 8, 0, Aspect.EARTH, Aspect.AIR, page(INHABITANTS, 1),
-            page(INHABITANTS, 2), page(INHABITANTS, 3));
-        diary(RUINS, "magicrpg:amber_heart", ENTRY, 8, 2, Aspect.ORDER, Aspect.ENTROPY,
-            page(RUINS, 1), page(RUINS, 2));
-        diary(ARCHER, "magicrpg:bow_fragment", RUINS, 10, 5,
-            Aspect.WEAPON, Aspect.TRAP, page(ARCHER, 1), page(ARCHER, 2));
         for (var decoration : List.of("goldenwood_planks", "honeystone_bricks")) {
             var id = MagicRpg.id(decoration);
-            TcRecipes.register(new CraftingRecipeRef(id.toString(), MATERIALS, id, TcStack.of(id.toString(), 4)));
+            TcRecipes.register(new CraftingRecipeRef(id.toString(), ENTRY, id, TcStack.of(id.toString(), 4)));
         }
-        diary(MATERIALS, "magicrpg:honeystone_bricks", ENTRY, 8, 4, Aspect.EARTH, Aspect.ORDER, page(MATERIALS, 1),
+        diary(ENTRY, "thaumcraft:amber_block", ReforgedIntegration.FANG_RESEARCH, 7, -3,
+            Aspect.FIRE, Aspect.ORDER, page(ENTRY, 1), page(ENTRY, 2), page(MATERIALS, 1),
             ResearchPage.crafting("magicrpg:goldenwood_planks", "magicrpg:honeystone_bricks"));
+        diary(RUINS, "magicrpg:amber_heart", ENTRY, 9, -3, Aspect.ORDER, Aspect.ENTROPY,
+            page(RUINS, 1), page(RUINS, 2), page(INHABITANTS, 1), page(INHABITANTS, 2), page(INHABITANTS, 3));
+        mergeResearch(MATERIALS, ENTRY);
+        mergeResearch(INHABITANTS, RUINS);
+        fieldNotes(ARCHER, "magicrpg:bow_fragment", ENTRY, 9, -5, page(ARCHER, 1), page(ARCHER, 2));
 
         var ring = TcStack.of(RECIPE);
         TcRecipes.register(new InfusionRecipe(RECIPE, RING, ring, 5,
@@ -72,11 +72,11 @@ public final class GoldenwoodMagic {
                 ingredient("spark_shard"), ingredient("glowing_pollen"), ingredient("honey_moth_scale"))));
 
         new ResearchItem(RING, ReforgedIntegration.BEASTS_CATEGORY, new AspectList().add(Aspect.FIRE, 4)
-            .add(Aspect.ENERGY, 4).add(Aspect.HUNGER, 3), 10, 1, 2, ring)
-            .setParents(INHABITANTS, RUINS)
+            .add(Aspect.ENERGY, 4).add(Aspect.HUNGER, 3), 11, -3, 2, ring)
+            .setParents(RUINS)
             .setParentsHidden("INFUSION")
             .setSecondary()
-            .setPages(page(RING, 1), page(RING, 2), ResearchPage.infusion(RECIPE), page(RING, 3))
+            .setPages(page(RING, 1), ResearchPage.infusion(RECIPE), page(RING, 2))
             .registerResearchItem();
 
         var bow = TcStack.of(BOW_RECIPE);
@@ -89,8 +89,8 @@ public final class GoldenwoodMagic {
             ingredient("bow_fragment"), List.of(planks, planks, string, string, resin, resin)));
 
         new ResearchItem(BOW, ReforgedIntegration.BEASTS_CATEGORY,
-            new AspectList().add(Aspect.WEAPON, 4).add(Aspect.TRAP, 4), 10, 3, 2, bow)
-            .setParents(RUINS)
+            new AspectList().add(Aspect.WEAPON, 4).add(Aspect.TRAP, 4), 11, -5, 2, bow)
+            .setParents(ARCHER)
             .setParentsHidden("INFUSION")
             .setSecondary()
             .setPages(page(BOW, 1), page(BOW, 2), ResearchPage.infusion(BOW_RECIPE))

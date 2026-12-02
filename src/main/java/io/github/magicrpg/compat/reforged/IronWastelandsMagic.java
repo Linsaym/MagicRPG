@@ -1,6 +1,8 @@
 package io.github.magicrpg.compat.reforged;
 
 import static io.github.magicrpg.compat.reforged.ReforgedIntegration.diary;
+import static io.github.magicrpg.compat.reforged.ReforgedIntegration.fieldNotes;
+import static io.github.magicrpg.compat.reforged.ReforgedIntegration.mergeResearch;
 import static io.github.magicrpg.compat.reforged.ReforgedIntegration.page;
 
 import io.github.magicrpg.IronWastelands;
@@ -27,15 +29,14 @@ final class IronWastelandsMagic {
     private IronWastelandsMagic() {}
 
     static void registerResearchAndRecipe() {
-        diary(ENTRY, "minecraft:iron_block", ReforgedIntegration.FANG_RESEARCH, 4, -2,
+        diary(ENTRY, "minecraft:iron_block", ReforgedIntegration.FANG_RESEARCH, 4, -3,
             Aspect.METAL, Aspect.ENTROPY, page(ENTRY, 1), page(ENTRY, 2));
-        diary(HISTORY, "magicrpg:rusted_iron", ENTRY, 2, -4, Aspect.METAL, Aspect.MECHANISM, page(HISTORY, 1));
-        diary(INHABITANTS, "minecraft:rotten_flesh", ENTRY, 4, -4, Aspect.LIFE, Aspect.ENTROPY,
-            page(INHABITANTS, 1), page(INHABITANTS, 2), page(INHABITANTS, 3), page(INHABITANTS, 4));
+        diary(INHABITANTS, "magicrpg:rusted_iron", ENTRY, 2, -4, Aspect.LIFE, Aspect.ENTROPY,
+            page(HISTORY, 1), page(INHABITANTS, 1), page(INHABITANTS, 2));
+        mergeResearch(HISTORY, INHABITANTS);
 
         var core = IronWastelands.MERIDIAN_CORE.getId().toString();
-        diary(KEEPER, core, INHABITANTS, 4, -6, Aspect.MECHANISM, Aspect.LIGHT,
-            page(KEEPER, 1), page(KEEPER, 2), page(KEEPER, 3));
+        fieldNotes(KEEPER, core, ENTRY, 4, -5, page(KEEPER, 1), page(KEEPER, 2), page(KEEPER, 3));
 
         var recipe = MagicRpg.CELESTIAL_DIAL.getId().toString();
         var dial = TcStack.of(recipe);
@@ -49,7 +50,7 @@ final class IronWastelandsMagic {
                 gold, gold, dust, dust)));
 
         new ResearchItem(DIAL, ReforgedIntegration.BEASTS_CATEGORY,
-            new AspectList().add(Aspect.LIGHT, 3).add(Aspect.ORDER, 3).add(Aspect.MECHANISM, 2), 4, -8, 2, dial)
+            new AspectList().add(Aspect.LIGHT, 3).add(Aspect.ORDER, 3).add(Aspect.MECHANISM, 2), 4, -7, 2, dial)
             .setParents(KEEPER).setParentsHidden("INFUSION").setSecondary()
             .setPages(page(DIAL, 1), ResearchPage.infusion(recipe))
             .registerResearchItem();

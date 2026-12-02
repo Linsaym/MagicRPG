@@ -36,11 +36,11 @@ public final class MeadowPaladinFight {
     private static final BossAbility<MeadowPaladin> SWEEP_ATTACK = sweep();
     private static final BossAbility<MeadowPaladin> HEW_ATTACK = hew();
     private static final BossAbility<MeadowPaladin> SHORT_RESONANCE = resonance(
-        "paladin_short_resonance", 4.75, 5.25, 0, 10, .6)
+        "paladin_short_resonance", 4.75, 5.25, 0, 12.5F, .6)
         .requires(cast -> cast.lastCompleted().isPresent())
         .build();
     private static final BossAbility<MeadowPaladin> FULL_RESONANCE = resonance(
-        "paladin_resonance", 5.75, 7.75, .95, 15, .8)
+        "paladin_resonance", 5.75, 7.75, .95, 18.75F, .8)
         .requires(cast -> cast.lastCompleted().filter(SHORT_RESONANCE.id()::equals).isEmpty()
             || cast.phaseTicks() >= RESONANCE_END)
         .build();
@@ -70,7 +70,7 @@ public final class MeadowPaladinFight {
                 BossActions.particles(cast -> offset(ZONE.apply(cast), 2.9).add(0, 2.28, 0),
                     ParticleTypes.ELECTRIC_SPARK, 13, new Vec3(.19, .10, .19), .17),
                 BossActions.warning(ZONE, GOLD_DUST, 32),
-                BossActions.hit(ZONE, steel(14, .85))))
+                BossActions.hit(ZONE, steel(17.5F, .85))))
             .at(SWEEP_CONTACT + 4, exposure(SWEEP_END - 6))
             .build();
     }
@@ -90,7 +90,7 @@ public final class MeadowPaladinFight {
                 BossActions.sound(BossSounds.PALADIN_HEW, 1.55F, 1),
                 floorBurst(cast -> offset(ZONE.apply(cast), 3.6), 34),
                 BossActions.warning(ZONE, ParticleTypes.ELECTRIC_SPARK, 36),
-                BossActions.hit(ZONE, steel(19, .45))))
+                BossActions.hit(ZONE, steel(23.75F, .45))))
             .at(HEW_CONTACT + 3, exposure(HEW_END - 5))
             .at(HEW_END - 9, BossActions.sound(SoundEvents.IRON_GOLEM_REPAIR, .75F, .72F))
             .build();

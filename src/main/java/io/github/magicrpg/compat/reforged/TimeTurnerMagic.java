@@ -37,8 +37,8 @@ public final class TimeTurnerMagic {
 
         new ResearchItem(RESEARCH, ReforgedIntegration.BEASTS_CATEGORY,
             new AspectList().add(Aspect.MOTION, 4).add(Aspect.MECHANISM, 4).add(Aspect.ORDER, 3),
-            8, -4, 2, timeTurner)
-            .setParents(ReforgedIntegration.MEADOWS_RESEARCH)
+            11, 0, 2, timeTurner)
+            .setParents(ReforgedIntegration.PALADIN_RESEARCH)
             .setParentsHidden("INFUSION")
             .setSecondary()
             .setPages(page(RESEARCH, 1), page(RESEARCH, 2), ResearchPage.infusion(RECIPE))

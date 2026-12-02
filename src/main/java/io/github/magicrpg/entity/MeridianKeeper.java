@@ -28,6 +28,8 @@ import org.jspecify.annotations.Nullable;
 public final class MeridianKeeper extends BossMob {
     private static final double DEFAULT_ARENA_RADIUS = 10.5;
     private static final int DEFAULT_DASH_RADIUS = 11;
+    // Leave room inside the ring for melee attacks, including at the corners of the hitbox.
+    private static final double ARENA_EDGE_CLEARANCE = 5.5;
     static final double ARENA_HEIGHT = 6;
 
     private final BossFight<MeridianKeeper> fight = new BossFight<>(this, MeridianKeeperFight.ENCOUNTER);
@@ -57,6 +59,9 @@ public final class MeridianKeeper extends BossMob {
     public void tick() {
         if (level() instanceof ServerLevel && isAlive()) {
             setDeltaMovement(Vec3.ZERO);
+            if (hasHome() && position().distanceToSqr(chargeDestination(position())) > 1.0E-6) {
+                setPos(arenaCenter());
+            }
         }
         super.tick();
     }
@@ -101,6 +106,17 @@ public final class MeridianKeeper extends BossMob {
         return isMainCourt() ? IronWastelands.KEEPER_ARENA_RADIUS : DEFAULT_ARENA_RADIUS;
     }
 
+    Vec3 chargeDestination(Vec3 target) {
+        Vec3 center = arenaCenter();
+        Vec3 offset = target.subtract(center).multiply(1, 0, 1);
+        double distance = offset.horizontalDistance();
+        double radius = arenaRadius() - ARENA_EDGE_CLEARANCE;
+        if (distance > radius) {
+            offset = offset.scale(radius / distance);
+        }
+        return new Vec3(center.x + offset.x, getY(), center.z + offset.z);
+    }
+
     int dashRadius() {
         return isMainCourt() ? IronWastelands.KEEPER_DASH_RADIUS : DEFAULT_DASH_RADIUS;
     }
@@ -123,10 +139,18 @@ public final class MeridianKeeper extends BossMob {
     }
 
     void faceTarget(LivingEntity target) {
-        float yaw = (float) (Mth.atan2(target.getZ() - getZ(), target.getX() - getX()) * Mth.RAD_TO_DEG) - 90;
-        setYRot(yaw);
-        setYBodyRot(yaw);
-        setYHeadRot(yaw);
+        facePosition(target.position());
+    }
+
+    void facePosition(Vec3 target) {
+        double dx = target.x - getX();
+        double dz = target.z - getZ();
+        if (dx * dx + dz * dz > 1.0E-6) {
+            float yaw = (float) (Mth.atan2(dz, dx) * Mth.RAD_TO_DEG) - 90;
+            setYRot(yaw);
+            setYBodyRot(yaw);
+            setYHeadRot(yaw);
+        }
     }
 
     @Override

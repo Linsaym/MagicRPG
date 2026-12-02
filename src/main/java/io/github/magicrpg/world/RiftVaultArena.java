@@ -2,23 +2,18 @@ package io.github.magicrpg.world;
 
 import io.github.magicrpg.MagicRpg;
 import io.github.magicrpg.RiftVault;
-import io.github.magicrpg.boss.BossContext;
-import io.github.magicrpg.boss.BossDrop;
 import io.github.magicrpg.boss.BossRespawns;
-import io.github.magicrpg.compat.reforged.LandingAmulet;
 import io.github.magicrpg.entity.RiftWeaver;
-import io.github.magicrpg.item.AmberBinding;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
+import java.util.stream.IntStream;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.Pose;
 import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LevelAccessor;
@@ -29,7 +24,6 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.EventHooks;
-import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.entity.player.UseItemOnBlockEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.level.ExplosionEvent;
@@ -39,155 +33,109 @@ import net.neoforged.neoforge.event.tick.LevelTickEvent;
 
 @EventBusSubscriber(modid = MagicRpg.ID)
 public final class RiftVaultArena {
-    public static final BlockPos CENTER = new BlockPos(8, 111, -24);
-    public static final BlockPos PERCH = CENTER.offset(0, 3, -7);
-    public static final Vec3 SURFACE = Vec3.atBottomCenterOf(CENTER.above());
-    private static final int GALLERY_Y = 109;
-    private static final int HALF_WIDTH = 4;
-    private static final int WALL = HALF_WIDTH + 1;
-    private static final double DROP_SPEED = .1;
-    private static final Vec3 RECOVERY = SURFACE.add(0, 0, 10);
-    private static final AABB CHAMBER = new AABB(Vec3.atLowerCornerOf(CENTER.offset(-HALF_WIDTH, -6, -HALF_WIDTH)),
-        Vec3.atLowerCornerOf(CENTER.offset(WALL, 12, WALL)));
-    private static final List<BlockPos> FLOOR = positions(CENTER.offset(-HALF_WIDTH, 0, -HALF_WIDTH),
-        CENTER.offset(HALF_WIDTH, 0, HALF_WIDTH));
-    private static final List<BlockPos> GATE = positions(CENTER.offset(0, 1, WALL), CENTER.offset(1, 3, WALL));
-    private static final List<Vec3> GALLERIES = galleryLandings();
+    static final BlockPos CENTER = new BlockPos(8, 113, -24);
+    static final BlockPos SPAWN = new BlockPos(8, 114, -31);
+    private static final Vec3 SURFACE = Vec3.atBottomCenterOf(CENTER.above());
+    private static final int IMPACT_Y = 7;
+    private static final int RADIUS = 18;
+    private static final int COLLAPSE_RADIUS = 6;
+    private static final List<Vec3> RUSH_SPOTS = IntStream.range(0, 12)
+        .mapToObj(index -> SURFACE.add(new Vec3(RADIUS - 4, 0, 0).yRot(index * 30 * Mth.DEG_TO_RAD)))
+        .toList();
+    private static final AABB WEAVER_RANGE = new AABB(CENTER).inflate(RADIUS + 1, 5, RADIUS + 1);
+    private static final List<ChunkPos> DECK_CHUNKS = ChunkPos.rangeClosed(
+        ChunkPos.containing(CENTER.offset(-RADIUS, 0, -RADIUS)),
+        ChunkPos.containing(CENTER.offset(RADIUS, 0, RADIUS))).toList();
 
     private RiftVaultArena() {}
 
-    public static boolean atPost(ServerLevel level, Vec3 position) {
-        return level.dimension().equals(PortalRoute.RIFT_VAULT.dimension())
-            && position.distanceToSqr(Vec3.atBottomCenterOf(PERCH)) < .25;
+    public static boolean isInVault(ServerLevel level) {
+        return level.dimension().equals(PortalRoute.RIFT_VAULT.dimension());
     }
 
-    public static boolean isInChamber(Vec3 position) {
-        return CHAMBER.contains(position);
+    public static boolean isOnDeck(Vec3 position) {
+        return position.y >= SURFACE.y - .15 && position.y <= SURFACE.y + 5
+            && isDeckTile(BlockPos.containing(position));
     }
 
-    public static boolean closeGate(BossContext<RiftWeaver> context, int ticks) {
-        for (var pos : GATE) {
-            if (!context.temporaryBlock(pos, Blocks.REINFORCED_DEEPSLATE.defaultBlockState(), ticks,
-                BossContext.Scope.CAST)) {
-                return false;
-            }
-        }
-        return true;
+    public static boolean isInShaft(Vec3 position) {
+        return position.y < SURFACE.y - .15 && position.y > IMPACT_Y + 1
+            && isDeckTile(BlockPos.containing(position));
     }
 
-    public static boolean collapse(BossContext<RiftWeaver> context, int rescueTicks, int restoreTicks) {
-        var plans = new ArrayList<FallPlan>();
-        var reserved = new ArrayList<AABB>();
-        for (var player : context.level().players()) {
-            if (!context.isHostile(player) || !isInChamber(player.position())) {
-                continue;
-            }
-            if (BossDrop.isActive(player)) {
-                return false;
-            }
-            Vec3 start = new Vec3(player.getX(), SURFACE.y - .06, player.getZ());
-            var end = start.add(0, -DROP_SPEED * rescueTicks, 0);
-            double range = LandingAmulet.RADIUS - BossDrop.POSITION_TOLERANCE - DROP_SPEED;
-            var options = new ArrayList<>(GALLERIES.stream()
-                .filter(at -> at.distanceToSqr(start) < range * range && at.distanceToSqr(end) < range * range)
-                .filter(at -> LandingAmulet.canLandAt(player, at))
-                .sorted(Comparator.comparingDouble(start::distanceToSqr))
-                .toList());
-            var standing = player.getLocalBoundsForPose(Pose.STANDING);
-            int index = 0;
-            while (index < options.size()) {
-                var bounds = standing.move(options.get(index));
-                if (reserved.stream().noneMatch(bounds::intersects)) {
-                    reserved.add(bounds);
-                    break;
-                }
-                index++;
-            }
-            if (index == options.size()) {
-                return false;
-            }
-            options.addFirst(options.remove(index));
-            plans.add(new FallPlan(player, start, options));
-        }
-        if (plans.isEmpty() || !context.removeFloor(FLOOR, RiftVaultArena::isFloor, restoreTicks)) {
+    private static boolean isDeckTile(BlockPos pos) {
+        int dx = pos.getX() - CENTER.getX();
+        int dz = pos.getZ() - CENTER.getZ();
+        return Math.abs(dx) <= RADIUS && Math.abs(dz) <= RADIUS && dx * dx + dz * dz <= RADIUS * RADIUS;
+    }
+
+    public static boolean canGlide(ServerLevel level, RiftWeaver weaver, Vec3 step) {
+        var swept = weaver.getBoundingBox().expandTowards(step);
+        var min = BlockPos.containing(swept.minX, CENTER.getY(), swept.minZ);
+        var max = new BlockPos(Mth.ceil(swept.maxX) - 1, CENTER.getY(), Mth.ceil(swept.maxZ) - 1);
+        if (!level.getWorldBorder().isWithinBounds(swept) || !level.hasChunksAt(min, max)) {
             return false;
         }
-        for (var plan : plans) {
-            AmberBinding.release(plan.player());
-            if (!context.startDrop(plan.player(), plan.start(), plan.options(), RECOVERY, rescueTicks, DROP_SPEED)) {
+        for (var pos : BlockPos.betweenClosed(min, max)) {
+            if (!isDeckTile(pos)) {
                 return false;
             }
-            plan.player().sendOverlayMessage(Component.translatable("entity.magicrpg.rift_weaver.rescue",
-                Component.keybind("key.magicrpg.landing_amulet")));
         }
-        return true;
+        return level.noBlockCollision(weaver, swept) && !level.containsAnyLiquid(swept);
     }
 
-    public static void keepRescueOpen(BossContext<RiftWeaver> context) {
-        for (var player : context.level().players()) {
-            if (BossDrop.isActive(player) && context.isHostile(player)
-                && BossDrop.findLanding(player, LandingAmulet.RADIUS, at -> LandingAmulet.canLandAt(player, at)) == null) {
-                context.interrupt();
-                return;
+    public static List<Vec3> rushSpots() {
+        return RUSH_SPOTS;
+    }
+
+    public static FloorPatch floorUnder(Vec3 feet) {
+        var center = BlockPos.containing(feet.x, CENTER.getY(), feet.z);
+        var tiles = new ArrayList<BlockPos>();
+        for (var tile : BlockPos.betweenClosed(center.offset(-COLLAPSE_RADIUS, 0, -COLLAPSE_RADIUS),
+                center.offset(COLLAPSE_RADIUS, 0, COLLAPSE_RADIUS))) {
+            if (tile.distSqr(center) <= COLLAPSE_RADIUS * COLLAPSE_RADIUS && isDeckTile(tile)) {
+                tiles.add(tile.immutable());
             }
         }
+        return new FloorPatch(Vec3.atBottomCenterOf(center.above()), List.copyOf(tiles));
     }
 
-    private static boolean isFloor(BlockState state) {
-        return state.is(Blocks.POLISHED_BLACKSTONE_BRICKS) || state.is(Blocks.CHISELED_POLISHED_BLACKSTONE)
-            || state.is(Blocks.CUT_COPPER.waxed().oxidized());
-    }
-
-    private static List<Vec3> galleryLandings() {
-        var cells = new ArrayList<Vec3>();
-        for (int side : new int[]{-1, 1}) {
-            for (int depth = 6; depth <= 8; depth++) {
-                for (int along = -HALF_WIDTH; along <= HALF_WIDTH; along++) {
-                    var eastWest = new BlockPos(CENTER.getX() + side * depth, GALLERY_Y, CENTER.getZ() + along);
-                    var northSouth = new BlockPos(CENTER.getX() + along, GALLERY_Y, CENTER.getZ() + side * depth);
-                    cells.add(Vec3.atBottomCenterOf(eastWest));
-                    cells.add(Vec3.atBottomCenterOf(northSouth));
-                }
-            }
-        }
-        return List.copyOf(cells);
-    }
-
-    private static List<BlockPos> positions(BlockPos first, BlockPos last) {
-        return BlockPos.betweenClosedStream(first, last).map(BlockPos::immutable).toList();
+    public static boolean isFloor(BlockState state) {
+        return state.is(Blocks.POLISHED_BLACKSTONE_BRICKS) || state.is(Blocks.CRACKED_POLISHED_BLACKSTONE_BRICKS)
+            || state.is(Blocks.CHISELED_POLISHED_BLACKSTONE) || state.is(Blocks.CUT_COPPER.waxed().oxidized());
     }
 
     private static boolean protectedBlock(LevelAccessor level, BlockPos pos) {
-        return level instanceof ServerLevel server && server.dimension().equals(PortalRoute.RIFT_VAULT.dimension())
-            && Math.abs(pos.getX() - CENTER.getX()) <= 13 && Math.abs(pos.getZ() - CENTER.getZ()) <= 13
-            && pos.getY() >= 71;
+        return level instanceof ServerLevel server && isInVault(server)
+            && Math.abs(pos.getX() - CENTER.getX()) <= RADIUS + 3 && pos.getZ() >= CENTER.getZ() - RADIUS - 3
+            && pos.getZ() <= CENTER.getZ() + RADIUS + 6 && pos.getY() >= IMPACT_Y - 2;
     }
 
     @SubscribeEvent
     static void onTick(LevelTickEvent.Post event) {
-        if (!(event.getLevel() instanceof ServerLevel level)
-            || !level.dimension().equals(PortalRoute.RIFT_VAULT.dimension())
+        if (!(event.getLevel() instanceof ServerLevel level) || !isInVault(level)
             || level.getGameTime() % 20 != 0 || level.getDifficulty() == Difficulty.PEACEFUL
-            || !level.isSpawningMonsters() || !level.isPositionEntityTicking(PERCH)
-            || !level.areEntitiesLoaded(ChunkPos.pack(PERCH))) {
+            || !level.isSpawningMonsters() || !level.isPositionEntityTicking(SPAWN)
+            || DECK_CHUNKS.stream().anyMatch(chunk -> !level.areEntitiesLoaded(chunk.pack()))) {
             return;
         }
         var type = RiftVault.WEAVER.get();
-        if (BossRespawns.isPending(level, type, PERCH)
-            || !level.getEntities(type, new AABB(PERCH).inflate(3), RiftWeaver::isAlive).isEmpty()) {
+        if (BossRespawns.isPending(level, type, SPAWN)
+            || BossRespawns.isArenaReserved(level, type, SPAWN)
+            || !level.getEntities(type, WEAVER_RANGE, RiftWeaver::isAlive).isEmpty()) {
             return;
         }
         var weaver = type.create(level, EntitySpawnReason.EVENT);
         if (weaver == null) {
             return;
         }
-        weaver.snapTo(Vec3.atBottomCenterOf(PERCH), 0, 0);
+        weaver.snapTo(Vec3.atBottomCenterOf(SPAWN), 0, 0);
         var space = weaver.getBoundingBox();
         if (!level.getWorldBorder().isWithinBounds(space) || !level.noCollision(weaver, space)
-            || level.containsAnyLiquid(space)) {
+            || level.containsAnyLiquid(space) || !canGlide(level, weaver, Vec3.ZERO)) {
             return;
         }
-        EventHooks.finalizeMobSpawn(weaver, level, level.getCurrentDifficultyAt(PERCH), EntitySpawnReason.EVENT, null);
+        EventHooks.finalizeMobSpawn(weaver, level, level.getCurrentDifficultyAt(SPAWN), EntitySpawnReason.EVENT, null);
         if (!weaver.isSpawnCancelled()) {
             level.addFreshEntity(weaver);
         }
@@ -231,14 +179,6 @@ public final class RiftVaultArena {
     }
 
     @SubscribeEvent
-    static void protectFallingPlayers(PlayerInteractEvent.RightClickItem event) {
-        if (event.getEntity() instanceof ServerPlayer player && BossDrop.isActive(player)
-            && event.getItemStack().getItem() instanceof BucketItem) {
-            event.setCanceled(true);
-        }
-    }
-
-    @SubscribeEvent
     static void protectExplosion(ExplosionEvent.Detonate event) {
         event.getAffectedBlocks().removeIf(pos -> protectedBlock(event.getLevel(), pos));
     }
@@ -254,5 +194,16 @@ public final class RiftVaultArena {
         }
     }
 
-    private record FallPlan(ServerPlayer player, Vec3 start, List<Vec3> options) {}
+    public record FloorPatch(Vec3 center, List<BlockPos> tiles) {
+        public boolean covers(AABB bounds) {
+            var min = BlockPos.containing(bounds.minX, CENTER.getY(), bounds.minZ);
+            var max = new BlockPos(Mth.ceil(bounds.maxX) - 1, CENTER.getY(), Mth.ceil(bounds.maxZ) - 1);
+            for (var tile : BlockPos.betweenClosed(min, max)) {
+                if (!tiles.contains(tile)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+    }
 }

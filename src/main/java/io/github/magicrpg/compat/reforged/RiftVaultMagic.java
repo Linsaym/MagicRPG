@@ -1,6 +1,7 @@
 package io.github.magicrpg.compat.reforged;
 
 import static io.github.magicrpg.compat.reforged.ReforgedIntegration.diary;
+import static io.github.magicrpg.compat.reforged.ReforgedIntegration.fieldNotes;
 import static io.github.magicrpg.compat.reforged.ReforgedIntegration.page;
 
 import io.github.magicrpg.RiftVault;
@@ -15,10 +16,9 @@ final class RiftVaultMagic {
     private RiftVaultMagic() {}
 
     static void registerResearch() {
-        diary(ENTRY, "minecraft:waxed_oxidized_copper", ReforgedIntegration.FANG_RESEARCH, 2, -2,
+        diary(ENTRY, "minecraft:waxed_oxidized_copper", ReforgedIntegration.FANG_RESEARCH, 7, 5,
             Aspect.EARTH, Aspect.TRAVEL, page(ENTRY, 1), page(ENTRY, 2));
-        diary(WEAVER, "minecraft:echo_shard", ENTRY, 0, -4,
-            Aspect.TRAP, Aspect.MOTION, page(WEAVER, 1), page(WEAVER, 2));
+        fieldNotes(WEAVER, "minecraft:echo_shard", ENTRY, 9, 5, page(WEAVER, 1), page(WEAVER, 2));
     }
 
     static void registerAspects() {

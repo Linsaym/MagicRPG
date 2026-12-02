@@ -32,14 +32,13 @@ public final class ContainmentJarMagic {
     static void registerResearch() {
         var id = ContainmentJars.ITEM.getId();
         TcRecipes.register(new CraftingRecipeRef(id.toString(), RESEARCH, id, TcStack.of(id.toString())));
-        ReforgedIntegration.diary(RESEARCH, id.toString(), ReforgedIntegration.INVENTORY_SCANNING_RESEARCH, -2, 2,
-            Aspect.TRAP, Aspect.CRYSTAL, ReforgedIntegration.page(RESEARCH, 1),
-            ReforgedIntegration.page(RESEARCH, 2), ResearchPage.crafting(id.toString()));
         var bossJar = ContainmentJars.BOSS_ITEM.getId();
-        TcRecipes.register(new CraftingRecipeRef(bossJar.toString(), BOSS_RESEARCH, bossJar, TcStack.of(bossJar.toString())));
-        ReforgedIntegration.diary(BOSS_RESEARCH, bossJar.toString(), RESEARCH, -2, 4, Aspect.TRAP, Aspect.MAGIC,
-            ReforgedIntegration.page(BOSS_RESEARCH, 1), ReforgedIntegration.page(BOSS_RESEARCH, 2),
-            ResearchPage.crafting(bossJar.toString()));
+        TcRecipes.register(new CraftingRecipeRef(bossJar.toString(), RESEARCH, bossJar, TcStack.of(bossJar.toString())));
+        ReforgedIntegration.diary(RESEARCH, id.toString(), ReforgedIntegration.INVENTORY_SCANNING_RESEARCH, 0, 2,
+            Aspect.TRAP, Aspect.CRYSTAL, ReforgedIntegration.page(RESEARCH, 1), ResearchPage.crafting(id.toString()),
+            ReforgedIntegration.page(BOSS_RESEARCH, 1), ResearchPage.crafting(bossJar.toString()),
+            ReforgedIntegration.page(RESEARCH, 2));
+        ReforgedIntegration.mergeResearch(BOSS_RESEARCH, RESEARCH);
     }
 
     static void registerAspects() {

@@ -1,7 +1,10 @@
 package io.github.magicrpg.compat.reforged;
 
 import io.github.magicrpg.MagicRpg;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
@@ -31,10 +34,12 @@ public final class ReforgedIntegration {
     private static final String ASH_HOUND_RESEARCH = "MAGICRPG_ASH_HOUND";
     static final String FANG_RESEARCH = "MAGICRPG_CHARRED_FANG";
     static final String MEADOWS_RESEARCH = "MAGICRPG_LILAC_MEADOWS";
-    private static final String PALADIN_RESEARCH = "MAGICRPG_MEADOW_PALADIN";
+    static final String PALADIN_RESEARCH = "MAGICRPG_MEADOW_PALADIN";
     static final String INVENTORY_SCANNING_RESEARCH = "MAGICRPG_INVENTORY_SCANNING";
     private static final String WOODEN_DOORS_RESEARCH = "MAGICRPG_WOODEN_DOORS";
     private static final String RECIPE = "magicrpg:ash_hound_seal";
+    private static final List<String> FIELD_NOTES = new ArrayList<>();
+    private static final Map<String, String> MERGED_RESEARCH = new LinkedHashMap<>();
 
     private ReforgedIntegration() {}
 
@@ -109,9 +114,11 @@ public final class ReforgedIntegration {
         for (var id : List.of(silverwoodDoor, greatwoodDoor)) {
             TcRecipes.register(new CraftingRecipeRef(id.toString(), WOODEN_DOORS_RESEARCH, id, TcStack.of(id.toString(), 3)));
         }
-        diary(WOODEN_DOORS_RESEARCH, silverwoodDoor.toString(), INVENTORY_SCANNING_RESEARCH, 0, 2,
-            Aspect.TREE, Aspect.MECHANISM, page(WOODEN_DOORS_RESEARCH, 1),
-            ResearchPage.crafting(silverwoodDoor.toString(), greatwoodDoor.toString()));
+        // The doors are discovered through the vanilla recipe book. Keep the old research key available.
+        new ResearchItem(WOODEN_DOORS_RESEARCH, BEASTS_CATEGORY)
+            .setPages(page(WOODEN_DOORS_RESEARCH, 1),
+                ResearchPage.crafting(silverwoodDoor.toString(), greatwoodDoor.toString()))
+            .registerResearchItem();
 
         new ResearchItem(ASH_HOUND_RESEARCH, BEASTS_CATEGORY, new AspectList().add(Aspect.FIRE, 3).add(Aspect.ENTROPY, 3),
             2, 0, 1, seal)
@@ -121,17 +128,14 @@ public final class ReforgedIntegration {
             .setPages(page(ASH_HOUND_RESEARCH, 1), ResearchPage.arcane(RECIPE))
             .registerResearchItem();
 
-        new ResearchItem(FANG_RESEARCH, BEASTS_CATEGORY, new AspectList(), 4, 0, 1,
-            TcStack.of("magicrpg:charred_fang"))
-            .setParents(ASH_HOUND_RESEARCH)
-            .setPages(page(FANG_RESEARCH, 1), page(FANG_RESEARCH, 2))
-            .registerResearchItem();
+        fieldNotes(FANG_RESEARCH, "magicrpg:charred_fang", ASH_HOUND_RESEARCH, 4, 0,
+            page(FANG_RESEARCH, 1), page(FANG_RESEARCH, 2));
 
-        diary(MEADOWS_RESEARCH, "magicrpg:white_stone", FANG_RESEARCH, 6, -2, Aspect.EARTH, Aspect.ORDER,
+        diary(MEADOWS_RESEARCH, "magicrpg:white_stone", FANG_RESEARCH, 7, 0, Aspect.EARTH, Aspect.ORDER,
             page(MEADOWS_RESEARCH, 1), page(MEADOWS_RESEARCH, 2), page(MEADOWS_RESEARCH, 3),
             page(MEADOWS_RESEARCH, 5), page(MEADOWS_RESEARCH, 6));
-        diary(PALADIN_RESEARCH, MagicRpg.OATH_CORE.getId().toString(), MEADOWS_RESEARCH, 6, 0,
-            Aspect.WEAPON, Aspect.ORDER, page(PALADIN_RESEARCH, 1), page(PALADIN_RESEARCH, 2));
+        fieldNotes(PALADIN_RESEARCH, MagicRpg.OATH_CORE.getId().toString(), MEADOWS_RESEARCH, 9, 0,
+            page(PALADIN_RESEARCH, 1), page(PALADIN_RESEARCH, 2));
         TimeTurnerMagic.registerResearchAndRecipe();
         MeadowEquipmentMagic.registerResearchAndRecipes();
         WayfarerMirrorMagic.registerResearchAndRecipes();
@@ -147,6 +151,18 @@ public final class ReforgedIntegration {
             .setParents(parent).setSecondary().setPages(pages).registerResearchItem();
     }
 
+    static void fieldNotes(String key, String icon, String parent, int x, int y, ResearchPage... pages) {
+        new ResearchItem(key, BEASTS_CATEGORY, new AspectList(), x, y, 1, TcStack.of(icon))
+            .setParents(parent).setPages(pages).registerResearchItem();
+        FIELD_NOTES.add(key);
+    }
+
+    static void mergeResearch(String oldKey, String currentKey) {
+        // The two-argument constructor creates a virtual entry without a browser icon.
+        new ResearchItem(oldKey, BEASTS_CATEGORY).registerResearchItem();
+        MERGED_RESEARCH.put(oldKey, currentKey);
+    }
+
     static ResearchPage page(String key, int page) {
         return ResearchPage.text("tc.research_page." + key + "." + page);
     }
@@ -156,10 +172,24 @@ public final class ReforgedIntegration {
     }
 
     public static void unlockFieldNotes(PlayerTickEvent.Post event) {
-        // Reforged's login auto-unlock bypasses prerequisites. Check old and new knowledge through the same gate.
+        // Reforged's login auto-unlock bypasses prerequisites.
         if (event.getEntity() instanceof ServerPlayer player && player.tickCount % 20 == 0) {
-            unlockWhenReady(player, FANG_RESEARCH);
-            unlockWhenReady(player, WayfarerMirrorMagic.RESEARCH);
+            for (var merge : MERGED_RESEARCH.entrySet()) {
+                var oldKey = merge.getKey();
+                var currentKey = merge.getValue();
+                boolean knowsOld = ResearchManager.isComplete(player, oldKey);
+                boolean knowsCurrent = ResearchManager.isComplete(player, currentKey);
+                if (knowsCurrent && !knowsOld) {
+                    ResearchManager.complete(player, oldKey, false);
+                } else if (knowsOld && !knowsCurrent && ResearchManager.hasRequisites(player, currentKey)) {
+                    ResearchManager.complete(player, currentKey, false);
+                }
+            }
+            for (var key : FIELD_NOTES) {
+                if (!ResearchManager.isComplete(player, key) && ResearchManager.hasRequisites(player, key)) {
+                    ResearchManager.complete(player, key);
+                }
+            }
         }
     }
 
@@ -172,12 +202,6 @@ public final class ReforgedIntegration {
             String value = stability > 0 ? "+" + stability : Integer.toString(stability);
             player.sendSystemMessage(Component.translatable("message.magicrpg.matrix_stability", value));
             MatrixAsymmetry.report(player, matrix);
-        }
-    }
-
-    private static void unlockWhenReady(ServerPlayer player, String key) {
-        if (!ResearchManager.isComplete(player, key) && ResearchManager.hasRequisites(player, key)) {
-            ResearchManager.complete(player, key);
         }
     }
 }

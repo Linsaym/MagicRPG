@@ -113,7 +113,7 @@ public final class AmberArcherFight {
         Vec3 aim = victim.position().add(0, victim.getBbHeight() * .58, 0).subtract(from);
         float speed = 3.6F;
         double travelTicks = aim.length() / speed;
-        shoot(context, from, aim.add(0, .025 * travelTicks * travelTicks, 0), speed, 3.3);
+        shoot(context, from, aim.add(0, .025 * travelTicks * travelTicks, 0), speed, 4.125);
     }
 
     private static void aimFan(BossContext<AmberArcher> context) {
@@ -138,7 +138,7 @@ public final class AmberArcherFight {
         }
         Vec3 from = releaseOrigin(boss, FAN_RELEASE_HEIGHT);
         for (int degrees = -26; degrees <= 26; degrees += 13) {
-            shoot(context, from, aim.yRot(degrees * Mth.DEG_TO_RAD), 2.2F, 1.55);
+            shoot(context, from, aim.yRot(degrees * Mth.DEG_TO_RAD), 2.2F, 1.9375);
         }
     }
 
@@ -191,7 +191,7 @@ public final class AmberArcherFight {
                 continue;
             }
             for (Vec3 offset : SHAFT_OFFSETS) {
-                shoot(context, center.add(offset).add(0, 4.8, 0), new Vec3(0, -1, 0), 1.55F, 2.8);
+                shoot(context, center.add(offset).add(0, 4.8, 0), new Vec3(0, -1, 0), 1.55F, 3.5);
             }
         }
     }

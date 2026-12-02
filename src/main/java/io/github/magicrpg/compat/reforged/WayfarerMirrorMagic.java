@@ -12,11 +12,10 @@ import thaumcraft.crafting.ShapelessArcaneRecipe;
 import thaumcraft.crafting.TcIngredient;
 import thaumcraft.crafting.TcRecipes;
 import thaumcraft.crafting.TcStack;
-import thaumcraft.research.ResearchItem;
 import thaumcraft.research.ResearchPage;
 
 final class WayfarerMirrorMagic {
-    static final String RESEARCH = "MAGICRPG_WAYFARER_MIRRORS";
+    private static final String RESEARCH = "MAGICRPG_WAYFARER_MIRRORS";
     private static final String PAIR_DATA = "magicrpg:mirror_pair";
 
     private WayfarerMirrorMagic() {}
@@ -33,12 +32,9 @@ final class WayfarerMirrorMagic {
                     TcIngredient.item("minecraft:" + color.getSerializedName() + "_dye"))));
         }
 
-        new ResearchItem(RESEARCH, ReforgedIntegration.BEASTS_CATEGORY, new AspectList(), 8, -2, 1,
-            TcStack.of(itemId(DyeColor.GREEN)))
-            .setParents(ReforgedIntegration.MEADOWS_RESEARCH)
-            .setPages(ReforgedIntegration.page(RESEARCH, 1), ReforgedIntegration.page(RESEARCH, 2),
-                ResearchPage.arcane(itemId(DyeColor.RED), itemId(DyeColor.GREEN), itemId(DyeColor.PINK)))
-            .registerResearchItem();
+        ReforgedIntegration.fieldNotes(RESEARCH, itemId(DyeColor.GREEN), ReforgedIntegration.MEADOWS_RESEARCH, 7, 2,
+            ReforgedIntegration.page(RESEARCH, 1), ReforgedIntegration.page(RESEARCH, 2),
+            ResearchPage.arcane(itemId(DyeColor.RED), itemId(DyeColor.GREEN), itemId(DyeColor.PINK)));
     }
 
     static void registerAspects() {

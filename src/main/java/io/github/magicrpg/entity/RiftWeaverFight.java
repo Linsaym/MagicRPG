@@ -8,6 +8,7 @@ import io.github.magicrpg.boss.BossContext;
 import io.github.magicrpg.boss.BossEncounter;
 import io.github.magicrpg.boss.BossZone;
 import io.github.magicrpg.world.RiftVaultArena;
+import io.github.magicrpg.world.RiftVaultArena.FloorPatch;
 import java.util.List;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.DustParticleOptions;
@@ -17,6 +18,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 public final class RiftWeaverFight {
     public static final int LASH_CLIP = 1;
@@ -26,36 +28,97 @@ public final class RiftWeaverFight {
     public static final int SPLINTER_CONTACT = 31;
     public static final int SPLINTER_END = 51;
     public static final int COLLAPSE_CLIP = 3;
-    public static final int COLLAPSE_CONTACT = 36;
-    public static final int RESCUE_TICKS = 60;
-    public static final int COLLAPSE_END = COLLAPSE_CONTACT + RESCUE_TICKS + 18;
+    public static final int COLLAPSE_CONTACT = 0;
+    public static final int COLLAPSE_RECOVERY = COLLAPSE_CONTACT + 14;
+    private static final int FLOOR_OPEN_TICKS = 80;
+    private static final int COLLAPSE_END = COLLAPSE_CONTACT + FLOOR_OPEN_TICKS;
+    private static final int REPOSITION_INTERVAL = 10 * 20;
+    private static final int RUSH_END = 39;
+    private static final double RUSH_SPEED = .85;
+    private static final double RUSH_MIN_DISTANCE_SQR = 10 * 10;
+    private static final double RUSH_TARGET_CLEARANCE_SQR = 8 * 8;
 
-    private static final BossZone LASH = new BossZone.Line(16, .85);
-    private static final BossZone SPLINTER = new BossZone.Circle(2.6);
+    private static final int LASH_REACH = 16;
+    private static final BossZone LASH = new BossZone.Line(LASH_REACH, .85);
+    private static final double SPLINTER_HALF_WIDTH = 2.6;
     private static final BossContext.Key<BossZone.Placed> AIM = new BossContext.Key<>(BossZone.Placed.class);
+    private static final BossContext.Key<FloorPatch> FLOOR = new BossContext.Key<>(FloorPatch.class);
+    private static final BossContext.Key<Vec3> RUSH_DESTINATION = new BossContext.Key<>(Vec3.class);
     private static final DustParticleOptions THREAD = new DustParticleOptions(0x45eddb, 1.1F);
     private static final DustParticleOptions COPPER = new DustParticleOptions(0xe2a266, 1.05F);
     private static final BossActions.Damage<RiftWeaver> CUT = new BossActions.Damage<>(
-        boss -> boss.damageSources().mobAttack(boss), 12, .55, false);
+        boss -> boss.damageSources().mobAttack(boss), 15, .55, false);
     private static final BossActions.Damage<RiftWeaver> BURST = new BossActions.Damage<>(
-        boss -> boss.damageSources().indirectMagic(boss, boss), 10, .35, false);
+        boss -> boss.damageSources().indirectMagic(boss, boss), 12.5F, .35, false);
 
+    static final BossAbility<RiftWeaver> RUSH = rush();
     static final BossEncounter<RiftWeaver> ENCOUNTER = new BossEncounter<>(
-        context -> context.target().isPresent(), RiftWeaver::isParticipant,
-        List.of(new BossEncounter.Phase<>(MagicRpg.id("rift_weaver_vault"), List.of(collapse(), splinter(), lash()))));
+        context -> context.target().isPresent() || context.boss().isCollapsing() || context.boss().isRushing(),
+        RiftWeaver::canHit, List.of(new BossEncounter.Phase<>(MagicRpg.id("rift_weaver_vault"),
+            List.of(RUSH, collapse(), splinter(), lash()))));
 
     private RiftWeaverFight() {}
+
+    private static BossAbility<RiftWeaver> rush() {
+        return BossAbility.<RiftWeaver>builder(MagicRpg.id("rift_weaver_rush"), RUSH_END)
+            .priority(40)
+            .requires(context -> context.boss().inArena() && context.target().isPresent()
+                && context.phaseTicks() > 0 && context.phaseTicks() % REPOSITION_INTERVAL == 0)
+            .at(0, context -> {
+                var boss = context.boss();
+                var destination = rushDestination(boss.position(), context.target().orElseThrow().position());
+                if (destination == null) {
+                    context.interrupt();
+                    return;
+                }
+                context.remember(RUSH_DESTINATION, destination);
+                boss.faceTowards(destination);
+            })
+            .during(0, RUSH_END, 1, BossActions.charge(
+                context -> context.recall(RUSH_DESTINATION).orElseThrow(), RUSH_SPEED,
+                (context, target) -> target.hurtServer(context.level(),
+                    context.boss().damageSources().mobAttack(context.boss()), 12.5F)))
+            .build();
+    }
+
+    private static @Nullable Vec3 rushDestination(Vec3 start, Vec3 target) {
+        Vec3 best = null;
+        double bestApproach = Double.POSITIVE_INFINITY;
+        var toTarget = target.subtract(start).multiply(1, 0, 1);
+        for (var spot : RiftVaultArena.rushSpots()) {
+            var end = new Vec3(spot.x, start.y, spot.z);
+            var route = end.subtract(start);
+            double distanceSqr = route.horizontalDistanceSqr();
+            if (distanceSqr < RUSH_MIN_DISTANCE_SQR || end.subtract(target).horizontalDistanceSqr()
+                < RUSH_TARGET_CLEARANCE_SQR) {
+                continue;
+            }
+
+            // Prefer a crossing that comes close to the target and ends out of reach.
+            double along = Mth.clamp(toTarget.dot(route) / distanceSqr, 0, 1);
+            double approach = route.scale(along).distanceToSqr(toTarget);
+            if (approach < bestApproach) {
+                best = end;
+                bestApproach = approach;
+            }
+        }
+        return best;
+    }
+
+    private static boolean finishesBeforeRush(BossContext<RiftWeaver> context, int duration) {
+        // The current cast still owns its final tick.
+        return !context.boss().inArena() || context.phaseTicks() % REPOSITION_INTERVAL + duration < REPOSITION_INTERVAL;
+    }
 
     private static BossAbility<RiftWeaver> lash() {
         return BossAbility.<RiftWeaver>builder(MagicRpg.id("rift_weaver_lash"), LASH_END)
             .priority(10).cooldown(86).animation(LASH_CLIP)
+            .requires(context -> finishesBeforeRush(context, LASH_END) && context.target().filter(target -> target.position().subtract(context.boss().position())
+                .horizontalDistanceSqr() <= LASH_REACH * LASH_REACH).isPresent())
             .at(0, context -> {
                 var boss = context.boss();
-                var target = context.target().orElseThrow();
-                var offset = target.position().subtract(boss.position());
-                float yaw = (float) (Mth.atan2(offset.z, offset.x) * Mth.RAD_TO_DEG) - 90;
-                var feet = new Vec3(boss.getX(), boss.atPost() ? RiftVaultArena.SURFACE.y : boss.getY(), boss.getZ());
-                context.remember(AIM, LASH.at(feet, yaw, 3));
+                float yaw = boss.faceTowards(context.target().orElseThrow().position());
+                context.remember(AIM, LASH.at(boss.position(), yaw, 3));
             })
             .at(0, BossActions.sound(SoundEvents.COPPER_HIT, 1.5F, .65F))
             .during(0, LASH_CONTACT - 1, 4, BossActions.warning(RiftWeaverFight::aimed, THREAD, 44))
@@ -69,18 +132,21 @@ public final class RiftWeaverFight {
     private static BossAbility<RiftWeaver> splinter() {
         return BossAbility.<RiftWeaver>builder(MagicRpg.id("rift_weaver_splinter"), SPLINTER_END)
             .priority(20).cooldown(130).animation(SPLINTER_CLIP)
+            .requires(context -> finishesBeforeRush(context, SPLINTER_END))
             .at(0, context -> {
+                var boss = context.boss();
                 var feet = context.target().orElseThrow().position();
-                if (context.boss().atPost()) {
-                    feet = new Vec3(feet.x, RiftVaultArena.SURFACE.y, feet.z);
-                }
-                context.remember(AIM, SPLINTER.at(feet, 0, 2.9));
+                boss.faceTowards(feet);
+                double distance = feet.subtract(boss.position()).horizontalDistance();
+                var ring = new BossZone.Ring(Math.max(0, distance - SPLINTER_HALF_WIDTH),
+                    distance + SPLINTER_HALF_WIDTH);
+                context.remember(AIM, ring.at(boss.position(), 0, 2.9));
             })
             .at(0, BossActions.sound(SoundEvents.AMETHYST_BLOCK_RESONATE, 1.4F, .72F))
-            .during(0, SPLINTER_CONTACT - 1, 4, BossActions.warning(RiftWeaverFight::aimed, COPPER, 36))
+            .during(0, SPLINTER_CONTACT - 1, 4, BossActions.warning(RiftWeaverFight::aimed, COPPER, 80))
             .at(SPLINTER_CONTACT, BossAction.all(
                 BossActions.sound(SoundEvents.DEEPSLATE_BREAK, 1.3F, .75F),
-                BossActions.warning(RiftWeaverFight::aimed, ParticleTypes.WAX_OFF, 48),
+                BossActions.warning(RiftWeaverFight::aimed, ParticleTypes.WAX_OFF, 80),
                 BossActions.hit(RiftWeaverFight::aimed, BURST)))
             .build();
     }
@@ -88,70 +154,44 @@ public final class RiftWeaverFight {
     private static BossAbility<RiftWeaver> collapse() {
         return BossAbility.<RiftWeaver>builder(MagicRpg.id("rift_weaver_collapse"), COLLAPSE_END)
             .priority(30).cooldown(230).animation(COLLAPSE_CLIP)
-            .requires(context -> context.boss().atPost() && context.phaseTicks() >= 65)
-            .at(0, context -> {
-                if (!RiftVaultArena.closeGate(context, COLLAPSE_END + 1)) {
-                    context.interrupt();
-                    return;
-                }
-                var message = Component.translatable("entity.magicrpg.rift_weaver.collapse");
-                for (var player : context.level().players()) {
-                    if (context.isHostile(player)) {
-                        player.sendOverlayMessage(message);
-                    }
-                }
-            })
-            .at(0, BossActions.sound(SoundEvents.CHAIN_BREAK, 2, .6F))
-            .during(0, COLLAPSE_CONTACT - 1, 3, seamThreads())
-            .at(COLLAPSE_CONTACT, context -> {
-                if (!RiftVaultArena.collapse(context, RESCUE_TICKS, COLLAPSE_END - COLLAPSE_CONTACT + 1)) {
-                    context.interrupt();
-                    return;
-                }
-                context.damageMultiplier(MagicRpg.id("rift_weaver_braced"), 0, RESCUE_TICKS, BossContext.Scope.CAST);
-            })
+            .requires(RiftWeaverFight::canCollapse)
+            .at(COLLAPSE_CONTACT, RiftWeaverFight::collapseFloor)
             .at(COLLAPSE_CONTACT, BossAction.all(
                 BossActions.sound(SoundEvents.DEEPSLATE_BREAK, 2.4F, .46F),
-                BossActions.particles(context -> RiftVaultArena.SURFACE,
+                BossActions.particles(context -> context.recall(FLOOR).orElseThrow().center(),
                     new BlockParticleOption(ParticleTypes.BLOCK, Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState()),
-                    56, new Vec3(3.6, .08, 3.6), .15),
-                snapThread(-1), snapThread(1)))
-            .during(COLLAPSE_CONTACT + 5, COLLAPSE_CONTACT + RESCUE_TICKS - 1, 5, RiftVaultArena::keepRescueOpen)
-            .at(COLLAPSE_CONTACT + RESCUE_TICKS, BossActions.sound(SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(), 1.7F, .6F))
+                    64, new Vec3(3.2, .15, 3.2), .17)))
+            .at(COLLAPSE_END, BossActions.sound(SoundEvents.DEEPSLATE_PLACE, 2, .65F))
             .build();
+    }
+
+    private static boolean canCollapse(BossContext<RiftWeaver> context) {
+        return context.boss().inArena() && context.phaseTicks() >= 65 && finishesBeforeRush(context, COLLAPSE_END)
+            && context.target().filter(target -> RiftVaultArena.floorUnder(target.position())
+                .covers(target.getBoundingBox())).isPresent();
+    }
+
+    private static void collapseFloor(BossContext<RiftWeaver> context) {
+        var target = context.target().orElseThrow();
+        var patch = RiftVaultArena.floorUnder(target.position());
+        if (!context.removeFloor(patch.tiles(), RiftVaultArena::isFloor, FLOOR_OPEN_TICKS)) {
+            context.interrupt();
+            return;
+        }
+        context.remember(FLOOR, patch);
+        context.boss().faceTowards(patch.center());
+
+        var message = Component.translatable("entity.magicrpg.rift_weaver.collapse",
+            Component.keybind("key.magicrpg.landing_amulet"));
+        for (var player : context.level().players()) {
+            if (RiftVaultArena.isOnDeck(player.position()) && context.isHostile(player)
+                && patch.covers(player.getBoundingBox())) {
+                player.sendOverlayMessage(message);
+            }
+        }
     }
 
     private static BossZone.Placed aimed(BossContext<RiftWeaver> context) {
         return context.recall(AIM).orElseThrow();
-    }
-
-    private static BossAction<RiftWeaver> seamThreads() {
-        return BossAction.all(thread(-1), thread(1));
-    }
-
-    private static BossAction<RiftWeaver> thread(int side) {
-        var perchSocket = socket(side, -1);
-        var gateSocket = socket(-side, 1);
-        var northSeam = RiftVaultArena.SURFACE.add(side * 3, .16, -3);
-        var southSeam = RiftVaultArena.SURFACE.add(-side * 3, .16, 3);
-        return BossAction.all(
-            BossActions.particleLine(context -> context.boss().position().add(side * 2.05, .8, 2.1),
-                context -> perchSocket, THREAD, 12),
-            BossActions.particleLine(context -> perchSocket, context -> northSeam, THREAD, 5),
-            BossActions.particleLine(context -> northSeam, context -> southSeam, THREAD, 24),
-            BossActions.particleLine(context -> southSeam, context -> gateSocket, THREAD, 5));
-    }
-
-    private static BossAction<RiftWeaver> snapThread(int side) {
-        var perchSocket = socket(side, -1);
-        var gateSocket = socket(-side, 1);
-        var spread = new Vec3(.22, .2, .22);
-        return BossAction.all(
-            BossActions.particles(context -> perchSocket, ParticleTypes.ELECTRIC_SPARK, 8, spread, .12),
-            BossActions.particles(context -> gateSocket, ParticleTypes.ELECTRIC_SPARK, 8, spread, .12));
-    }
-
-    private static Vec3 socket(int side, int end) {
-        return RiftVaultArena.SURFACE.add(side * 3, 1.5, end * 4.44);
     }
 }

@@ -25,6 +25,8 @@ final class RiftWeaverModel extends EntityModel<RiftWeaverModel.State> {
     }
 
     private final Map<Bone, ModelPart> bones;
+    private final ModelPart[] firstTripod;
+    private final ModelPart[] secondTripod;
 
     RiftWeaverModel(ModelPart root) {
         super(root);
@@ -33,6 +35,8 @@ final class RiftWeaverModel extends EntityModel<RiftWeaverModel.State> {
         var right = root.getChild("right_arm");
         bones = Map.of(Bone.BODY, body, Bone.LEFT_ARM, left, Bone.RIGHT_ARM, right,
             Bone.LEFT_CLAW, left.getChild("claw"), Bone.RIGHT_CLAW, right.getChild("claw"));
+        firstTripod = new ModelPart[]{left, root.getChild("left_rear"), root.getChild("right_middle")};
+        secondTripod = new ModelPart[]{right, root.getChild("right_rear"), root.getChild("left_middle")};
     }
 
     static LayerDefinition createLayer() {
@@ -72,7 +76,7 @@ final class RiftWeaverModel extends EntityModel<RiftWeaverModel.State> {
     private static void hindLeg(PartDefinition root, String name, int side, int z, float angle) {
         var leg = root.addOrReplaceChild(name, CubeListBuilder.create()
             .texOffs(0, 154).addBox(-4.5F, -4, -21, 9, 9, 22),
-            PartPose.offsetAndRotation(side * 19, 0, z, -.37F, -side * angle, 0));
+            PartPose.offsetAndRotation(side * 19, 4, z, .03F, -side * angle, 0));
         var shin = leg.addOrReplaceChild("shin", CubeListBuilder.create()
             .texOffs(64, 154).addBox(-3.5F, -3, -17, 7, 7, 19),
             PartPose.offsetAndRotation(0, -1, -19, .87F, side * .13F, 0));
@@ -84,7 +88,7 @@ final class RiftWeaverModel extends EntityModel<RiftWeaverModel.State> {
     private static void foreleg(PartDefinition root, String name, int side) {
         var arm = root.addOrReplaceChild(name, CubeListBuilder.create()
             .texOffs(156, 36).addBox(-6, -5, -19, 12, 10, 21),
-            PartPose.offsetAndRotation(side * 21, 0, -10, .05F, -side * .68F, 0));
+            PartPose.offsetAndRotation(side * 21, 2, -10, .05F, -side * .68F, 0));
         arm.addOrReplaceChild("claw", CubeListBuilder.create()
             .texOffs(156, 70).addBox(-6.5F, -4, -17, 13, 10, 19)
             .texOffs(156, 103).addBox(-7, -1, -24, 5, 8, 12)
@@ -96,10 +100,27 @@ final class RiftWeaverModel extends EntityModel<RiftWeaverModel.State> {
     @Override
     public void setupAnim(State state) {
         super.setupAnim(state);
+        float stride = Math.min(1, state.walkAnimationSpeed * 1.5F);
+        float phase = state.walkAnimationPos * .85F;
+        step(firstTripod, phase, stride);
+        step(secondTripod, phase + Mth.PI, stride);
+        var body = bones.get(Bone.BODY);
+        body.y += Mth.abs(Mth.sin(phase)) * stride;
+        body.zRot += Mth.sin(phase) * stride * .045F;
         BossModelAnimator.apply(state.pose, bones);
         if (state.pose.isEmpty()) {
             bones.get(Bone.LEFT_CLAW).xRot += Mth.sin(state.ageInTicks * .08F) * .07F;
             bones.get(Bone.RIGHT_CLAW).xRot += Mth.sin(state.ageInTicks * .08F + 1) * .07F;
+        }
+    }
+
+    private static void step(ModelPart[] tripod, float phase, float stride) {
+        float swing = Mth.cos(phase) * stride * .24F;
+        float lift = Math.max(0, Mth.sin(phase)) * stride;
+        for (var leg : tripod) {
+            leg.yRot += leg.x < 0 ? swing : -swing;
+            leg.xRot -= lift * .13F;
+            leg.y -= lift * 2;
         }
     }
 }

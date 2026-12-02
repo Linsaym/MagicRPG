@@ -7,11 +7,10 @@ import static io.github.magicrpg.client.RiftWeaverModel.Bone.RIGHT_ARM;
 import static io.github.magicrpg.client.RiftWeaverModel.Bone.RIGHT_CLAW;
 import static io.github.magicrpg.entity.RiftWeaverFight.COLLAPSE_CLIP;
 import static io.github.magicrpg.entity.RiftWeaverFight.COLLAPSE_CONTACT;
-import static io.github.magicrpg.entity.RiftWeaverFight.COLLAPSE_END;
+import static io.github.magicrpg.entity.RiftWeaverFight.COLLAPSE_RECOVERY;
 import static io.github.magicrpg.entity.RiftWeaverFight.LASH_CLIP;
 import static io.github.magicrpg.entity.RiftWeaverFight.LASH_CONTACT;
 import static io.github.magicrpg.entity.RiftWeaverFight.LASH_END;
-import static io.github.magicrpg.entity.RiftWeaverFight.RESCUE_TICKS;
 import static io.github.magicrpg.entity.RiftWeaverFight.SPLINTER_CLIP;
 import static io.github.magicrpg.entity.RiftWeaverFight.SPLINTER_CONTACT;
 import static io.github.magicrpg.entity.RiftWeaverFight.SPLINTER_END;
@@ -49,25 +48,26 @@ final class RiftWeaverAnimations {
     }
 
     private static AnimationClip<RiftWeaverModel.Bone> collapse() {
-        return new AnimationClip<>(COLLAPSE_END, Map.of(
-            BODY, track(COLLAPSE_END, pose(26, 2, .17F, 0), strike(COLLAPSE_CONTACT, -3, -.22F, 0),
-                pose(COLLAPSE_CONTACT + 8, -2, -.16F, 0),
-                pose(COLLAPSE_CONTACT + RESCUE_TICKS - 4, -1, .03F, 0)),
+        return new AnimationClip<>(COLLAPSE_RECOVERY, Map.of(
+            BODY, recoil(pose(COLLAPSE_CONTACT, -3, -.22F, 0), pose(6, -2, -.16F, 0)),
             LEFT_ARM, pull(-1), RIGHT_ARM, pull(1),
             LEFT_CLAW, grip(-1), RIGHT_CLAW, grip(1)));
     }
 
     private static KeyframeTrack<BoneTransform> pull(int side) {
-        return track(COLLAPSE_END, pose(24, 3, .43F, side * .2F),
-            strike(COLLAPSE_CONTACT, -3, -.46F, -side * .25F),
-            pose(COLLAPSE_CONTACT + 9, -2, -.23F, -side * .32F),
-            pose(COLLAPSE_CONTACT + RESCUE_TICKS, -1, -.34F, -side * .2F));
+        return recoil(pose(COLLAPSE_CONTACT, -3, -.46F, -side * .25F),
+            pose(7, -2, -.23F, -side * .32F));
     }
 
     private static KeyframeTrack<BoneTransform> grip(int side) {
-        return track(COLLAPSE_END, pose(26, 0, .58F, side * .31F),
-            strike(COLLAPSE_CONTACT, 0, -.43F, side * .15F),
-            pose(COLLAPSE_CONTACT + RESCUE_TICKS, 0, .17F, side * .10F));
+        return recoil(pose(COLLAPSE_CONTACT, 0, -.43F, side * .15F),
+            pose(6, 0, -.26F, side * .10F));
+    }
+
+    private static KeyframeTrack<BoneTransform> recoil(KeyframeTrack.Key<BoneTransform> contact,
+                                                       KeyframeTrack.Key<BoneTransform> release) {
+        return new KeyframeTrack<>(List.of(contact, release, pose(COLLAPSE_RECOVERY, 0, 0, 0)),
+            BoneTransform::blend);
     }
 
     private static KeyframeTrack.Key<BoneTransform> pose(int tick, float y, float pitch, float yaw) {

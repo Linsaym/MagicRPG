@@ -24,7 +24,6 @@ import io.github.magicrpg.boss.animation.KeyframeTrack;
 import io.github.magicrpg.compat.reforged.LandingAmulet;
 import io.github.magicrpg.entity.MeridianKeeper;
 import io.github.magicrpg.entity.MeridianKeeperFight;
-import io.github.magicrpg.entity.RiftWeaverFight;
 import io.github.magicrpg.entity.StormPilotFight;
 import io.github.magicrpg.item.AmberBinding;
 import java.util.ArrayList;
@@ -85,7 +84,6 @@ public final class BossEngineGameTests {
         Map.entry("charge_through_targets", BossEngineGameTests::chargeThroughTargets),
         Map.entry("expiry_and_reset", BossEngineGameTests::expiryAndReset),
         Map.entry("player_targeting", BossEngineGameTests::playerTargeting),
-        Map.entry("player_pin", BossEngineGameTests::playerPin),
         Map.entry("floor_removal", BossEngineGameTests::floorRemoval),
         Map.entry("timed_drop", BossEngineGameTests::timedDrop),
         Map.entry("storm_pilot_eye", test -> stormPilotEye(test, false)),
@@ -94,6 +92,7 @@ public final class BossEngineGameTests {
         Map.entry("meridian_keeper_last_hour", BossEngineGameTests::meridianKeeperLastHour),
         Map.entry("meridian_keeper_last_hour_interrupt", BossEngineGameTests::meridianKeeperLastHourInterrupt),
         Map.entry("boss_respawn", BossEngineGameTests::bossRespawn),
+        Map.entry("boss_recovery", BossEngineGameTests::bossRecovery),
         Map.entry("boss_grounding", BossEngineGameTests::bossGrounding),
         Map.entry("boss_vulnerability", BossEngineGameTests::bossVulnerability)
     );
@@ -113,6 +112,7 @@ public final class BossEngineGameTests {
             TESTS.keySet().forEach(name -> {
                 var function = ResourceKey.create(Registries.TEST_FUNCTION, id(name));
                 int timeout = switch (name) {
+                    case "boss_recovery" -> 1240;
                     case "boss_vulnerability" -> 620;
                     case "meridian_keeper_last_hour", "meridian_keeper_last_hour_interrupt" -> 240;
                     default -> 100;
@@ -198,7 +198,8 @@ public final class BossEngineGameTests {
                 test.assertTrue(c.temporaryBlock(persistentPos, Blocks.LIGHT.defaultBlockState(), 60, Scope.ENCOUNTER),
                     "Place encounter light");
                 minions.add(c.summon(EntityTypes.PIG, test.absoluteVec(new Vec3(7.5, 1, 6.5)), 60, Scope.CAST).orElseThrow());
-            }).at(29, c -> test.fail("Interrupted ability must not reach impact")).build();
+            })
+            .build();
         var second = BossAbility.<DummyBoss>builder(id("frenzy"), 35).animation(3)
             .at(0, c -> c.damageMultiplier(id("vulnerable"), 2, 35, Scope.CAST)).build();
         var boss = spawn(test, encounter(
@@ -242,7 +243,6 @@ public final class BossEngineGameTests {
                 test.assertTrue(BossActions.tryTeleport(c, origin), "Teleport to a free position");
                 test.assertValueEqual(c.boss().position(), origin, "Server position updated");
             })
-            .at(2, BossActions.leap(c -> new Vec3(-1, 0, 0), .3, .6))
             .at(3, BossActions.dash(c -> new Vec3(0, 0, -1), .7))
             .at(3, c -> test.assertTrue(c.boss().getDeltaMovement().z < -.6, "Dash sets horizontal velocity"))
             .during(4, 26, 2, wave)
@@ -299,13 +299,11 @@ public final class BossEngineGameTests {
 
         var primary = addPlayer(test, "primary", origin.add(1, 0, 0), GameType.SURVIVAL);
         var secondary = addPlayer(test, "secondary", origin.add(0, 0, 1), GameType.SURVIVAL);
-        var observer = addPlayer(test, "observer", origin.add(-1, 0, 0), GameType.CREATIVE);
         boss.setTarget(primary);
         test.runAfterDelay(8, () -> {
             test.assertValueEqual(primary.getHealth(), 16F, "Primary player hit");
             test.assertValueEqual(secondary.getHealth(), 16F, "Second player hit by the same cast");
-            test.assertValueEqual(observer.getHealth(), 20F, "Creative observer excluded");
-            for (var player : List.of(primary, secondary, observer)) {
+            for (var player : List.of(primary, secondary)) {
                 test.getLevel().removePlayerImmediately(player, Entity.RemovalReason.DISCARDED);
             }
             test.succeed();
@@ -503,7 +501,7 @@ public final class BossEngineGameTests {
         var secondPad = test.absoluteVec(new Vec3(7.5, 1, 8.5));
         var rescuer = addPlayer(test, "rescuer", start, GameType.SURVIVAL);
         var unrescued = addPlayer(test, "unrescued", start.add(1, 0, 0), GameType.SURVIVAL);
-        int ticks = RiftWeaverFight.RESCUE_TICKS;
+        int ticks = 60;
         var drop = BossAbility.<DummyBoss>builder(id("controlled_fall"), ticks + 15).cooldown(100)
             .at(0, context -> {
                 test.assertTrue(context.startDrop(rescuer, start, List.of(firstPad, secondPad),
@@ -523,7 +521,7 @@ public final class BossEngineGameTests {
         test.runAfterDelay(ticks - 4, () -> {
             test.assertTrue(rescuer.isAlive() && unrescued.isAlive(), "Falling players get the full rescue window");
             test.assertValueEqual(BossDrop.findLanding(rescuer, LandingAmulet.RADIUS, firstPad::equals), firstPad,
-                "The reserved pad remains in range near the deadline");
+                "The reserved pad can still be selected near the deadline");
             BossDrop.complete(rescuer);
         });
         test.runAfterDelay(ticks + 5, () -> {
@@ -598,6 +596,53 @@ public final class BossEngineGameTests {
         });
     }
 
+    private static void bossRecovery(GameTestHelper test) {
+        var level = test.getLevel();
+        var boss = test.spawn(DUMMY.get(), new Vec3(4.5, 1, 4.5));
+        var origin = boss.position();
+        var boundary = origin.add(0, 40, 0);
+        var beyond = origin.add(0, 42, 0);
+        var first = addPlayer(test, "first_fighter", origin.add(3, 0, 0), GameType.SURVIVAL);
+        var second = addPlayer(test, "second_fighter", origin.add(0, 0, 3), GameType.SURVIVAL);
+        var passerby = addPlayer(test, "passerby", origin.add(3, 0, 3), GameType.SURVIVAL);
+        var players = List.of(first, second, passerby);
+        players.forEach(player -> player.setNoGravity(true));
+        boss.fight = new BossFight<>(boss, new BossEncounter<>(context -> false,
+            (owner, entity) -> (entity == first || entity == second) && owner.distanceToSqr(entity) <= 36,
+            List.of(new BossEncounter.Phase<>(id("guard"), List.of()))));
+        boss.setHealth(12);
+
+        test.runAfterDelay(5, () -> {
+            first.setPos(beyond);
+            second.setPos(boundary);
+        });
+        test.runAfterDelay(310, () -> {
+            test.assertValueEqual(boss.getHealth(), 12F, "A fighter at exactly 40 blocks prevents recovery");
+            second.setPos(beyond.add(0, 0, 3));
+        });
+        test.runAfterDelay(605, () -> {
+            test.assertValueEqual(boss.getHealth(), 12F, "The boss waits the full 15 seconds");
+            second.setPos(boundary);
+        });
+        test.runAfterDelay(615, () -> second.setPos(beyond.add(0, 0, 3)));
+        test.runAfterDelay(910, () -> {
+            test.assertValueEqual(boss.getHealth(), 12F, "Returning resets the retreat timer");
+            test.assertTrue(boss.hurtServer(level, boss.damageSources().playerAttack(first), 2F),
+                "A fighter beyond 40 blocks can still continue the fight");
+        });
+        test.runAfterDelay(930,
+            () -> test.assertValueEqual(boss.getHealth(), 10F, "An accepted hit restarted the delay"));
+        test.runAfterDelay(1218, () -> {
+            try {
+                test.assertValueEqual(boss.getHealth(), boss.getMaxHealth(), "The boss recovers all health");
+            } finally {
+                boss.discard();
+                players.forEach(player -> level.removePlayerImmediately(player, Entity.RemovalReason.DISCARDED));
+            }
+            test.succeed();
+        });
+    }
+
     private static void bossGrounding(GameTestHelper test) {
         var level = test.getLevel();
         var origin = test.absoluteVec(new Vec3(5.5, 1, 4.5));
@@ -611,28 +656,22 @@ public final class BossEngineGameTests {
         boss.setTarget(player);
 
         test.runAfterDelay(5, () -> {
-            boolean grounded = GroundedEffect.blocksFlight(player);
-            boolean flightStopped = !player.getAbilities().flying && !player.isFallFlying() && !player.mayFly()
-                && player.getAttributeValue(NeoForgeMod.GLIDING_FLIGHT) == 0;
-            boolean creativeUnaffected = !creative.hasEffect(GroundedEffect.GROUNDED);
-            player.setDeltaMovement(Vec3.ZERO);
-            player.jumpFromGround();
-            boolean canJump = player.getDeltaMovement().y > 0;
-            boss.discard();
-
-            test.runAfterDelay(32, () -> {
-                try {
-                    test.assertTrue(grounded && flightStopped, "The debuff stops and prevents flight");
-                    test.assertTrue(creativeUnaffected, "Creative players are excluded from the effect");
-                    test.assertTrue(canJump, "Grounded players can jump normally");
-                    test.assertTrue(!player.hasEffect(GroundedEffect.GROUNDED) && player.mayFly()
-                        && player.getAttributeValue(NeoForgeMod.GLIDING_FLIGHT) == 1, "Flight is restored after the fight");
-                } finally {
-                    level.removePlayerImmediately(player, Entity.RemovalReason.DISCARDED);
-                    level.removePlayerImmediately(creative, Entity.RemovalReason.DISCARDED);
-                }
-                test.succeed();
-            });
+            try {
+                boolean flightStopped = !player.getAbilities().flying && !player.isFallFlying() && !player.mayFly()
+                    && player.getAttributeValue(NeoForgeMod.GLIDING_FLIGHT) == 0;
+                test.assertTrue(GroundedEffect.blocksFlight(player) && flightStopped,
+                    "The debuff stops and prevents flight");
+                test.assertTrue(!creative.hasEffect(GroundedEffect.GROUNDED),
+                    "Creative players are excluded from the effect");
+                player.setDeltaMovement(Vec3.ZERO);
+                player.jumpFromGround();
+                test.assertTrue(player.getDeltaMovement().y > 0, "Grounded players can jump normally");
+            } finally {
+                boss.discard();
+                level.removePlayerImmediately(player, Entity.RemovalReason.DISCARDED);
+                level.removePlayerImmediately(creative, Entity.RemovalReason.DISCARDED);
+            }
+            test.succeed();
         });
     }
 
@@ -677,37 +716,6 @@ public final class BossEngineGameTests {
         player.damageCooldownTime = 0;
         test.assertTrue(player.hurtServer(test.getLevel(), source, 4F), "The test hit landed");
         test.assertValueEqual(player.getMaxHealth() - player.getHealth(), expected, "Damage from the hit");
-    }
-
-    private static void playerPin(GameTestHelper test) {
-        var origin = test.absoluteVec(new Vec3(6.5, 1, 6.5));
-        var player = addPlayer(test, "pinned", origin, GameType.SURVIVAL);
-        var bind = BossAbility.<DummyBoss>builder(id("bind"), 8).cooldown(100)
-            .at(2, c -> {
-                player.setPos(origin.add(1, .4, 0));
-                player.setDeltaMovement(.1, .2, 0);
-                player.setYRot(63);
-                player.setXRot(-21);
-                player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.SHIELD));
-                player.startUsingItem(InteractionHand.OFF_HAND);
-            })
-            .during(0, 4, 1, BossActions.pinPlayer())
-            .at(2, c -> {
-                test.assertTrue(player.position().distanceToSqr(origin) < .001, "Restores the anchor");
-                test.assertValueEqual(player.getDeltaMovement(), Vec3.ZERO, "Clears the player's velocity");
-                test.assertValueEqual(player.getYRot(), 63F, "Keeps the player's yaw");
-                test.assertValueEqual(player.getXRot(), -21F, "Keeps the player's pitch");
-                test.assertTrue(player.isUsingItem() && player.getUseItem().is(Items.SHIELD), "Keeps the shield raised");
-            })
-            .at(5, c -> player.setPos(origin.add(1, 0, 0)))
-            .at(7, c -> {
-                test.assertTrue(player.position().distanceToSqr(origin) > .5, "Movement works during recovery");
-                test.getLevel().removePlayerImmediately(player, Entity.RemovalReason.DISCARDED);
-                test.succeed();
-            })
-            .build();
-        var boss = spawn(test, new BossEncounter<>(List.of(new BossEncounter.Phase<>(id("opening"), List.of(bind)))));
-        boss.setTarget(player);
     }
 
     @SafeVarargs

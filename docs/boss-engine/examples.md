@@ -65,4 +65,4 @@ private static final BossAbility<ExampleBoss> WAVE =
     (c, victim) -> victim.hurtServer(c.level(), c.boss().damageSources().mobAttack(c.boss()), 12)))
 ```
 
-Если рывок должен завершиться после гибели или ухода цели, оставь бой активным до конца способности. Этот вариант использует [Смотритель меридиана](../../src/main/java/io/github/magicrpg/entity/MeridianKeeperFight.java).
+Рывок [Смотрителя меридиана](../../src/main/java/io/github/magicrpg/entity/MeridianKeeperFight.java) использует отдельное действие. Оно сохраняет выбранного игрока, обновляет направление на каждом тике и ограничивает перемещение внутренней частью двора. Попадание по выбранному игроку происходит при контакте или в конце рывка.

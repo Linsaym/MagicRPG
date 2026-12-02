@@ -1,5 +1,6 @@
 package io.github.magicrpg.compat.reforged;
 
+import static io.github.magicrpg.compat.reforged.ReforgedIntegration.fieldNotes;
 import static io.github.magicrpg.compat.reforged.ReforgedIntegration.illustration;
 import static io.github.magicrpg.compat.reforged.ReforgedIntegration.page;
 
@@ -12,7 +13,6 @@ import thaumcraft.crafting.ShapelessArcaneRecipe;
 import thaumcraft.crafting.TcIngredient;
 import thaumcraft.crafting.TcRecipes;
 import thaumcraft.crafting.TcStack;
-import thaumcraft.research.ResearchItem;
 import thaumcraft.research.ResearchPage;
 
 final class MeadowEquipmentMagic {
@@ -30,18 +30,15 @@ final class MeadowEquipmentMagic {
             List.of(TcIngredient.item("minecraft:paper"), TcIngredient.item("magicrpg:chalk_heart"),
                 TcIngredient.item("magicrpg:echo_rivet"))));
 
-        new ResearchItem(MERCHANT, ReforgedIntegration.BEASTS_CATEGORY, new AspectList(), 6, -4, 1, seal)
-            .setParents(ReforgedIntegration.MEADOWS_RESEARCH)
-            .setAutoUnlock()
-            .setPages(page(MERCHANT, 1), ResearchPage.arcane(SEAL_RECIPE),
-                page(MERCHANT, 2), page(MERCHANT, 3), illustration("lilac_armor_front"), illustration("lilac_armor_back"))
-            .registerResearchItem();
+        fieldNotes(MERCHANT, SEAL_RECIPE, ReforgedIntegration.MEADOWS_RESEARCH, 9, 2,
+            page(MERCHANT, 1), ResearchPage.arcane(SEAL_RECIPE), page(MERCHANT, 2), page(MERCHANT, 3),
+            illustration("lilac_armor_front"), illustration("lilac_armor_back"));
 
         TcRecipes.register(new ShapelessArcaneRecipe(POUCH_RECIPE, POUCH, TcStack.of(POUCH_RECIPE),
             new AspectList().add(Aspect.ORDER, 10).add(Aspect.AIR, 8),
             List.of(TcIngredient.item("minecraft:leather"), TcIngredient.item("minecraft:string"),
                 TcIngredient.item("minecraft:leather"), TcIngredient.item("magicrpg:echo_rivet"))));
-        ReforgedIntegration.diary(POUCH, POUCH_RECIPE, MERCHANT, 6, -6, Aspect.CLOTH, Aspect.MOTION,
+        ReforgedIntegration.diary(POUCH, POUCH_RECIPE, MERCHANT, 11, 2, Aspect.CLOTH, Aspect.MOTION,
             page(POUCH, 1), page(POUCH, 2), ResearchPage.arcane(POUCH_RECIPE));
     }
 

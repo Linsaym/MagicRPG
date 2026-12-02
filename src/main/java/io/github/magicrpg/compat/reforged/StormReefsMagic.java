@@ -1,6 +1,8 @@
 package io.github.magicrpg.compat.reforged;
 
 import static io.github.magicrpg.compat.reforged.ReforgedIntegration.diary;
+import static io.github.magicrpg.compat.reforged.ReforgedIntegration.fieldNotes;
+import static io.github.magicrpg.compat.reforged.ReforgedIntegration.mergeResearch;
 import static io.github.magicrpg.compat.reforged.ReforgedIntegration.page;
 
 import io.github.magicrpg.MagicRpg;
@@ -27,13 +29,13 @@ final class StormReefsMagic {
     private StormReefsMagic() {}
 
     static void registerResearchAndRecipes() {
-        diary(ENTRY, "minecraft:dark_prismarine", ReforgedIntegration.FANG_RESEARCH, 4, 2,
+        diary(ENTRY, "minecraft:dark_prismarine", ReforgedIntegration.FANG_RESEARCH, 4, 3,
             Aspect.WATER, Aspect.WEATHER, page(ENTRY, 1), page(ENTRY, 2));
         TcRecipes.register(new CraftingRecipeRef(BELL, PILOT, MagicRpg.id("storm_bell"), TcStack.of(BELL)));
-        diary(PILOT, BELL, ENTRY, 4, 4, Aspect.WEATHER, Aspect.MECHANISM, page(PILOT, 2), page(PILOT, 1),
-            ResearchPage.crafting(BELL));
+        fieldNotes(PILOT, BELL, ENTRY, 4, 5, page(PILOT, 2), page(PILOT, 1), ResearchPage.crafting(BELL),
+            page(REEFHEART, 1));
+        mergeResearch(REEFHEART, PILOT);
         var heart = StormReefs.REEFHEART.getId().toString();
-        diary(REEFHEART, heart, PILOT, 4, 6, Aspect.WATER, Aspect.LIFE, page(REEFHEART, 1));
 
         var recipe = MagicRpg.LANDING_AMULET.getId().toString();
         var amulet = TcStack.of(recipe);
@@ -47,8 +49,8 @@ final class StormReefsMagic {
                 feather, feather, string, string)));
 
         new ResearchItem(AMULET, ReforgedIntegration.BEASTS_CATEGORY,
-            new AspectList().add(Aspect.TRAVEL, 3).add(Aspect.FLIGHT, 3).add(Aspect.MOTION, 2), 4, 8, 2, amulet)
-            .setParents(REEFHEART).setParentsHidden("INFUSION").setSecondary()
+            new AspectList().add(Aspect.TRAVEL, 3).add(Aspect.FLIGHT, 3).add(Aspect.MOTION, 2), 4, 7, 2, amulet)
+            .setParents(PILOT).setParentsHidden("INFUSION").setSecondary()
             .setPages(page(AMULET, 1), ResearchPage.infusion(recipe))
             .registerResearchItem();
     }

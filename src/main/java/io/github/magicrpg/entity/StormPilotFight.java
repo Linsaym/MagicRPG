@@ -66,7 +66,7 @@ public final class StormPilotFight {
             .during(LINE_LOCK, LINE_CONTACT - 1, 3, BossActions.warning(zone, ParticleTypes.ELECTRIC_SPARK, 48))
             .at(LINE_CONTACT, BossActions.warning(zone, ParticleTypes.END_ROD, 64))
             .at(LINE_CONTACT, BossActions.sound(SoundEvents.LIGHTNING_BOLT_IMPACT, 1, 1.25F))
-            .at(LINE_CONTACT, BossActions.hit(zone, magicDamage(14, .45)))
+            .at(LINE_CONTACT, BossActions.hit(zone, magicDamage(17.5F, .45)))
             .build();
     }
 
@@ -78,7 +78,7 @@ public final class StormPilotFight {
                 c -> SURF_SOURCE.at(c.boss().position(), 0, 1), SPRAY, 24))
             .at(SURF_CONTACT, BossActions.sound(BossSounds.PILOT_SURF_BREAK, 1.7F, 1))
             .during(SURF_CONTACT, SURF_END, 2, BossActions.wave(SURF_CONTACT, SURF_END, StormPilot.ARENA_RADIUS, 1.15,
-                .68, c -> c.boss().position(), magicDamage(10, .65), SPRAY))
+                .68, c -> c.boss().position(), magicDamage(12.5F, .65), SPRAY))
             .build();
     }
 
@@ -104,7 +104,7 @@ public final class StormPilotFight {
                 ParticleTypes.ELECTRIC_SPARK, 12, new Vec3(.85, .7, .7), .07))
             .at(EYE_CONTACT, BossActions.warning(zone, ParticleTypes.ELECTRIC_SPARK, 96))
             .at(EYE_CONTACT, BossActions.sound(SoundEvents.GUARDIAN_ATTACK, 1.5F, .75F))
-            .at(EYE_CONTACT, BossActions.hit(zone, magicDamage(18, .35)))
+            .at(EYE_CONTACT, BossActions.hit(zone, magicDamage(22.5F, .35)))
             .at(EYE_CONTACT, c -> c.damageMultiplier(SHELL, 1.5F, EYE_DURATION - EYE_CONTACT, BossContext.Scope.CAST))
             .build();
     }

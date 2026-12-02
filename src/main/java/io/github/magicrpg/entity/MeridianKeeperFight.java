@@ -11,14 +11,18 @@ import io.github.magicrpg.boss.BossZone;
 import io.github.magicrpg.item.AmberBinding;
 import java.util.List;
 import java.util.function.Function;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.event.EventHooks;
 
 public final class MeridianKeeperFight {
     private static final double CHARGE_SPEED = 2.5;
@@ -36,7 +40,7 @@ public final class MeridianKeeperFight {
     public static final int ECLIPSE_SECOND = 80;
     public static final int ECLIPSE_DURATION = ECLIPSE_SECOND + 32;
     public static final int LAST_HOUR_CLIP = 4;
-    private static final int LAST_HOUR_LOCK = 60;
+    private static final int LAST_HOUR_WARNING = 60;
     public static final int LAST_HOUR_CONTACT = 100;
     public static final int LAST_HOUR_FLIGHT_END = LAST_HOUR_CONTACT
         + (int) Math.ceil(2 * IronWastelands.KEEPER_DASH_RADIUS / CHARGE_SPEED) - 1;
@@ -51,11 +55,11 @@ public final class MeridianKeeperFight {
     private static final String LAST_HOUR_MESSAGE = "entity.magicrpg.meridian_keeper.last_hour.";
     private static final Identifier CORE_EXPOSURE = MagicRpg.id("meridian_keeper_core_exposure");
     private static final BossContext.Key<BossZone.Placed> AIMED_ZONE = new BossContext.Key<>(BossZone.Placed.class);
-    private static final BossContext.Key<Vec3> CHARGE_DESTINATION = new BossContext.Key<>(Vec3.class);
+    private static final BossContext.Key<ServerPlayer> CHARGE_TARGET = new BossContext.Key<>(ServerPlayer.class);
     private static final BossActions.Damage<MeridianKeeper> RAM_HIT = new BossActions.Damage<>(
-        boss -> boss.damageSources().mobAttack(boss), 16, .65, true);
+        boss -> boss.damageSources().mobAttack(boss), 20, .65, true);
     private static final BossActions.Damage<MeridianKeeper> LIGHT_HIT = new BossActions.Damage<>(
-        boss -> boss.damageSources().indirectMagic(boss, boss), 11, .28, true);
+        boss -> boss.damageSources().indirectMagic(boss, boss), 13.75F, .28, true);
     private static final BossAbility<MeridianKeeper> RAM = ram();
     private static final BossAbility<MeridianKeeper> MERIDIAN = meridian();
     private static final BossAbility<MeridianKeeper> ECLIPSE = eclipse();
@@ -121,27 +125,33 @@ public final class MeridianKeeperFight {
     private static BossAbility<MeridianKeeper> lastHour() {
         return BossAbility.<MeridianKeeper>builder(MagicRpg.id("meridian_keeper_last_hour"), LAST_HOUR_DURATION)
             .priority(25).cooldown(360).animation(LAST_HOUR_CLIP)
-            .requires(context -> !AmberBinding.isBound(context.boss()))
+            .requires(context -> context.target().isPresent() && !AmberBinding.isBound(context.boss()))
+            .at(0, context -> context.remember(CHARGE_TARGET, (ServerPlayer) context.target().orElseThrow()))
             .during(0, LAST_HOUR_CONTACT, 1, BossAction.when(context -> AmberBinding.isBound(context.boss()), context -> {
                 context.boss().markChargeInterrupted(context.level().getGameTime());
                 context.interrupt();
             }))
-            .during(0, LAST_HOUR_LOCK, 1, context -> context.target().ifPresentOrElse(
-                context.boss()::faceTarget, context::interrupt))
-            .at(LAST_HOUR_LOCK, MeridianKeeperFight::lockCharge)
+            .during(0, LAST_HOUR_CONTACT - 1, 1, context -> {
+                var target = context.recall(CHARGE_TARGET).orElseThrow();
+                if (canChase(context, target)) {
+                    var keeper = context.boss();
+                    keeper.facePosition(keeper.chargeDestination(target.position()));
+                } else {
+                    context.interrupt();
+                }
+            })
             .during(0, LAST_HOUR_CONTACT - 1, 20, BossAction.all(
                 BossActions.sound(SoundEvents.BELL_BLOCK, 1.6F, .65F),
-                context -> notifyLastHour(context, Component.translatable(LAST_HOUR_MESSAGE + "countdown",
-                    (LAST_HOUR_CONTACT - context.elapsed()) / 20))))
-            .during(LAST_HOUR_LOCK, LAST_HOUR_CONTACT - 1, 4, BossActions.warning(
-                MeridianKeeperFight::aimedZone, LAST_HOUR_DUST, 72))
+                context -> context.recall(CHARGE_TARGET).orElseThrow().sendOverlayMessage(
+                    Component.translatable(LAST_HOUR_MESSAGE + "countdown",
+                        (LAST_HOUR_CONTACT - context.elapsed()) / 20))))
+            .during(LAST_HOUR_WARNING, LAST_HOUR_CONTACT - 1, 4, BossActions.warning(
+                MeridianKeeperFight::chargeLane, LAST_HOUR_DUST, 72))
             .during(0, LAST_HOUR_CONTACT - 1, 5, BossActions.particles(
                 context -> context.boss().position().add(0, 1.5, 0),
                 LAST_HOUR_DUST, 16, new Vec3(.7, .35, .7), 0))
             .at(LAST_HOUR_CONTACT, BossActions.sound(SoundEvents.WARDEN_SONIC_BOOM, 1.4F, .65F))
-            .during(LAST_HOUR_CONTACT, LAST_HOUR_FLIGHT_END, 1, BossActions.charge(
-                context -> context.recall(CHARGE_DESTINATION).orElseThrow(), CHARGE_SPEED,
-                (context, target) -> target.kill(context.level())))
+            .during(LAST_HOUR_CONTACT, LAST_HOUR_FLIGHT_END, 1, MeridianKeeperFight::chaseChargeTarget)
             .during(LAST_HOUR_CONTACT, LAST_HOUR_FLIGHT_END, 2, BossActions.particles(
                 context -> context.boss().position().add(0, 1.5, 0),
                 ParticleTypes.ELECTRIC_SPARK, 12, new Vec3(.9, .6, .9), .03))
@@ -166,17 +176,56 @@ public final class MeridianKeeperFight {
         }, ParticleTypes.ELECTRIC_SPARK, 16, new Vec3(.22, .26, .22), .04);
     }
 
-    private static void lockCharge(BossContext<MeridianKeeper> context) {
+    private static BossZone.Placed chargeLane(BossContext<MeridianKeeper> context) {
         var keeper = context.boss();
-        var origin = keeper.position();
-        float yaw = keeper.getYRot();
-        var forward = Vec3.directionFromRotation(0, yaw);
-        double distance = distanceToRim(keeper, forward, keeper.dashRadius());
-        double halfWidth = Math.min(3, (keeper.getBbWidth() + EntityTypes.PLAYER.getWidth()) * .5
-            * (Math.abs(forward.x) + Math.abs(forward.z)));
-        var lane = new BossZone.Line(Math.min(distance + 2 * halfWidth, BossZone.MAX_REACH - 1), halfWidth);
-        context.remember(AIMED_ZONE, lane.at(origin.subtract(forward.scale(halfWidth)), yaw, STRIKE_HEIGHT));
-        context.remember(CHARGE_DESTINATION, origin.add(forward.scale(distance)));
+        var target = context.recall(CHARGE_TARGET).orElseThrow();
+        double distance = keeper.chargeDestination(target.position()).distanceTo(keeper.position());
+        var lane = new BossZone.Line(Math.max(1, distance), keeper.getBbWidth() * .5);
+        return lane.at(keeper.position(), keeper.getYRot(), STRIKE_HEIGHT);
+    }
+
+    private static boolean canChase(BossContext<MeridianKeeper> context, ServerPlayer target) {
+        return target.isAlive() && target.level() == context.level() && !target.isChangingDimension()
+            && !target.isCreative() && !target.isSpectator() && !context.boss().isAlliedTo(target);
+    }
+
+    private static void chaseChargeTarget(BossContext<MeridianKeeper> context) {
+        var target = context.recall(CHARGE_TARGET).orElseThrow();
+        if (!canChase(context, target)) {
+            return;
+        }
+        var keeper = context.boss();
+        var destination = keeper.chargeDestination(target.position());
+        keeper.facePosition(destination);
+        var offset = destination.subtract(keeper.position());
+        double distance = offset.horizontalDistance();
+        if (distance > 1.0E-6 && !keeper.isPassenger() && !keeper.isVehicle()
+            && !keeper.getBoundingBox().intersects(target.getBoundingBox())) {
+            var step = offset.scale(Math.min(1, CHARGE_SPEED / distance));
+            var swept = keeper.getBoundingBox().expandTowards(step);
+            var min = BlockPos.containing(swept.minX, swept.minY, swept.minZ);
+            var max = BlockPos.containing(swept.maxX, swept.maxY, swept.maxZ);
+            if (context.level().getWorldBorder().isWithinBounds(swept) && context.level().hasChunksAt(min, max)) {
+                keeper.move(MoverType.SELF, step);
+            }
+        }
+        // Resolve the locked hit even if elevation, the rim or an obstacle prevents physical contact.
+        if (keeper.getBoundingBox().intersects(target.getBoundingBox()) || context.elapsed() == LAST_HOUR_FLIGHT_END) {
+            breakRaisedShield(target);
+            target.kill(context.level());
+        }
+    }
+
+    private static void breakRaisedShield(ServerPlayer player) {
+        var shield = player.getUseItem();
+        if (shield.is(Items.SHIELD)) {
+            var hand = player.getUsedItemHand();
+            var broken = shield.copy();
+            shield.shrink(1);
+            player.onEquippedItemBroken(broken, hand.asEquipmentSlot());
+            EventHooks.onPlayerDestroyItem(player, broken, hand);
+            player.stopUsingItem();
+        }
     }
 
     private static double distanceToRim(MeridianKeeper keeper, Vec3 forward, double radius) {
