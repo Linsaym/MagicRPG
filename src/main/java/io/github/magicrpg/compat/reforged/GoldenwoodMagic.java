@@ -1,7 +1,6 @@
 package io.github.magicrpg.compat.reforged;
 
 import static io.github.magicrpg.compat.reforged.ReforgedIntegration.diary;
-import static io.github.magicrpg.compat.reforged.ReforgedIntegration.illustration;
 import static io.github.magicrpg.compat.reforged.ReforgedIntegration.page;
 
 import io.github.magicrpg.Goldenwood;
@@ -35,6 +34,7 @@ public final class GoldenwoodMagic {
     private static final String ENTRY = "MAGICRPG_GOLDENWOOD_ENTRY";
     private static final String INHABITANTS = "MAGICRPG_GOLDENWOOD_INHABITANTS";
     private static final String RUINS = "MAGICRPG_GOLDENWOOD_RUINS";
+    private static final String ARCHER = "MAGICRPG_AMBER_ARCHER";
     private static final String MATERIALS = "MAGICRPG_GOLDENWOOD_MATERIALS";
     private static final String RING = "MAGICRPG_PREDATORY_SUN";
     private static final String RECIPE = "magicrpg:predatory_sun_ring";
@@ -51,9 +51,11 @@ public final class GoldenwoodMagic {
         diary(ENTRY, "thaumcraft:amber_block", ReforgedIntegration.FANG_RESEARCH, 6, 2,
             Aspect.FIRE, Aspect.ORDER, page(ENTRY, 1), page(ENTRY, 2));
         diary(INHABITANTS, "magicrpg:golden_resin", ENTRY, 8, 0, Aspect.EARTH, Aspect.AIR, page(INHABITANTS, 1),
-            page(INHABITANTS, 2), page(INHABITANTS, 3), illustration("honey_moth"));
+            page(INHABITANTS, 2), page(INHABITANTS, 3));
         diary(RUINS, "magicrpg:amber_heart", ENTRY, 8, 2, Aspect.ORDER, Aspect.ENTROPY,
-            page(RUINS, 1), page(RUINS, 2), page(RUINS, 3));
+            page(RUINS, 1), page(RUINS, 2));
+        diary(ARCHER, "magicrpg:bow_fragment", RUINS, 10, 5,
+            Aspect.WEAPON, Aspect.TRAP, page(ARCHER, 1), page(ARCHER, 2));
         for (var decoration : List.of("goldenwood_planks", "honeystone_bricks")) {
             var id = MagicRpg.id(decoration);
             TcRecipes.register(new CraftingRecipeRef(id.toString(), MATERIALS, id, TcStack.of(id.toString(), 4)));

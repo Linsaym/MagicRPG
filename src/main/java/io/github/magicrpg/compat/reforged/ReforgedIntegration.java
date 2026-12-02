@@ -31,6 +31,7 @@ public final class ReforgedIntegration {
     private static final String ASH_HOUND_RESEARCH = "MAGICRPG_ASH_HOUND";
     static final String FANG_RESEARCH = "MAGICRPG_CHARRED_FANG";
     static final String MEADOWS_RESEARCH = "MAGICRPG_LILAC_MEADOWS";
+    private static final String PALADIN_RESEARCH = "MAGICRPG_MEADOW_PALADIN";
     static final String INVENTORY_SCANNING_RESEARCH = "MAGICRPG_INVENTORY_SCANNING";
     private static final String WOODEN_DOORS_RESEARCH = "MAGICRPG_WOODEN_DOORS";
     private static final String RECIPE = "magicrpg:ash_hound_seal";
@@ -50,6 +51,7 @@ public final class ReforgedIntegration {
         GoldenwoodMagic.registerAspects();
         IronWastelandsMagic.registerAspects();
         StormReefsMagic.registerAspects();
+        RiftVaultMagic.registerAspects();
         WayfarerMirrorMagic.registerAspects();
         TimeTurnerMagic.registerAspects();
         MeadowEquipmentMagic.registerAspects();
@@ -122,18 +124,21 @@ public final class ReforgedIntegration {
         new ResearchItem(FANG_RESEARCH, BEASTS_CATEGORY, new AspectList(), 4, 0, 1,
             TcStack.of("magicrpg:charred_fang"))
             .setParents(ASH_HOUND_RESEARCH)
-            .setPages(page(FANG_RESEARCH, 1), illustration("charred_fang"))
+            .setPages(page(FANG_RESEARCH, 1), page(FANG_RESEARCH, 2))
             .registerResearchItem();
 
         diary(MEADOWS_RESEARCH, "magicrpg:white_stone", FANG_RESEARCH, 6, -2, Aspect.EARTH, Aspect.ORDER,
-            page(MEADOWS_RESEARCH, 1), page(MEADOWS_RESEARCH, 2),
-            page(MEADOWS_RESEARCH, 3), page(MEADOWS_RESEARCH, 4), page(MEADOWS_RESEARCH, 5), page(MEADOWS_RESEARCH, 6));
+            page(MEADOWS_RESEARCH, 1), page(MEADOWS_RESEARCH, 2), page(MEADOWS_RESEARCH, 3),
+            page(MEADOWS_RESEARCH, 5), page(MEADOWS_RESEARCH, 6));
+        diary(PALADIN_RESEARCH, MagicRpg.OATH_CORE.getId().toString(), MEADOWS_RESEARCH, 6, 0,
+            Aspect.WEAPON, Aspect.ORDER, page(PALADIN_RESEARCH, 1), page(PALADIN_RESEARCH, 2));
         TimeTurnerMagic.registerResearchAndRecipe();
         MeadowEquipmentMagic.registerResearchAndRecipes();
         WayfarerMirrorMagic.registerResearchAndRecipes();
         GoldenwoodMagic.registerResearchAndRecipe();
         IronWastelandsMagic.registerResearchAndRecipe();
         StormReefsMagic.registerResearchAndRecipes();
+        RiftVaultMagic.registerResearch();
     }
 
     static void diary(String key, String icon, String parent, int x, int y, Aspect first, Aspect second,

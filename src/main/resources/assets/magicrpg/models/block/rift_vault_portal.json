@@ -1,0 +1,7 @@
+{
+  "parent": "magicrpg:block/storm_reefs_portal",
+  "textures": {
+    "particle": "magicrpg:block/rift_vault_portal",
+    "veil": "magicrpg:block/rift_vault_portal"
+  }
+}

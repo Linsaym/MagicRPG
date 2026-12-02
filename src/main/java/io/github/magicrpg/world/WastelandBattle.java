@@ -30,6 +30,8 @@ public final class WastelandBattle {
     private static final int RESUPPLY_INTERVAL = 600;
     private static final float CONSTRUCT_DAMAGE_AGAINST_ZOMBIES = 25;
     private static final AABB BATTLEFIELD = new AABB(-34, 87, -39, 45, 145, 40);
+    private static final AABB KEEPER_COURT = new AABB(IronWastelands.KEEPER_POST)
+        .inflate(IronWastelands.KEEPER_DASH_RADIUS, 1, IronWastelands.KEEPER_DASH_RADIUS);
 
     private WastelandBattle() {}
 
@@ -85,15 +87,21 @@ public final class WastelandBattle {
         }
     }
 
-    // The fixed post is also clear on layouts already saved before the court was added.
     private static void placeKeeper(ServerLevel level) {
         var post = IronWastelands.KEEPER_POST;
-        if (!level.isPositionEntityTicking(post) || !level.areEntitiesLoaded(ChunkPos.pack(post))) {
+        if (!level.isPositionEntityTicking(post)) {
             return;
         }
         var type = IronWastelands.MERIDIAN_KEEPER.get();
-        if (!level.getEntities(type, new AABB(post).inflate(3), Mob::isAlive).isEmpty()
+        if (!level.getEntities(type, KEEPER_COURT, Mob::isAlive).isEmpty()
             || BossRespawns.isPending(level, type, post) || BossRespawns.isArenaReserved(level, type, post)) {
+            return;
+        }
+        // A Keeper can have ended its charge in any of the surrounding chunks.
+        int radius = IronWastelands.KEEPER_DASH_RADIUS;
+        var first = ChunkPos.containing(post.offset(-radius, 0, -radius));
+        var last = ChunkPos.containing(post.offset(radius, 0, radius));
+        if (!ChunkPos.rangeClosed(first, last).allMatch(chunk -> level.areEntitiesLoaded(chunk.pack()))) {
             return;
         }
 
@@ -101,7 +109,7 @@ public final class WastelandBattle {
         if (keeper == null) {
             return;
         }
-        keeper.snapTo(Vec3.atBottomCenterOf(post), 90, 0);
+        keeper.snapTo(Vec3.atBottomCenterOf(post), 0, 0);
         var space = keeper.getBoundingBox();
         var floor = post.below();
         if (!level.getWorldBorder().isWithinBounds(space) || !level.noCollision(keeper, space)

@@ -1,6 +1,7 @@
 package io.github.magicrpg.compat.reforged;
 
 import io.github.magicrpg.MagicRpg;
+import io.github.magicrpg.boss.BossDrop;
 import io.github.magicrpg.item.AmberBinding;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -28,7 +29,7 @@ import thaumcraft.platform.BaubleType;
 import thaumcraft.platform.Baubles;
 
 public final class LandingAmulet extends Item implements Bauble {
-    private static final int RADIUS = 12;
+    public static final int RADIUS = 12;
 
     public LandingAmulet(Properties properties) {
         super(properties);
@@ -40,14 +41,15 @@ public final class LandingAmulet extends Item implements Bauble {
     }
 
     public static void activate(ServerPlayer player) {
-        if (!player.isAlive() || player.isSpectator() || player.onGround() || player.isPassenger()
-            || player.isSleeping() || player.isChangingDimension() || player.onClimbable()
-            || player.isInWater() || player.isInLava() || player.isInFluidType() || AmberBinding.isBound(player)
+        boolean dropping = BossDrop.isActive(player);
+        if (!player.isAlive() || player.isSpectator() || player.isChangingDimension()
+            || !dropping && (player.onGround() || player.isPassenger() || player.isSleeping() || player.onClimbable()
+                || player.isInWater() || player.isInLava() || player.isInFluidType() || AmberBinding.isBound(player))
             || !Baubles.isEquipped(player, MagicRpg.LANDING_AMULET.get())) {
             return;
         }
 
-        var destination = findLanding(player);
+        var destination = dropping ? BossDrop.findLanding(player, RADIUS, at -> canLandAt(player, at)) : findLanding(player);
         if (destination == null) {
             player.sendOverlayMessage(Component.translatable("item.magicrpg.landing_amulet.no_landing", RADIUS));
             return;
@@ -56,11 +58,16 @@ public final class LandingAmulet extends Item implements Bauble {
         if (player.isFallFlying()) {
             player.stopFallFlying();
         }
+        BossDrop.complete(player);
         player.connection.teleport(new PositionMoveRotation(destination, Vec3.ZERO, 0, 0), Relative.ROTATION);
         player.resetFallDistance();
         player.setOnGround(true);
         player.level().playSound(null, player.blockPosition(), SoundEvents.ENDERMAN_TELEPORT,
             SoundSource.PLAYERS, 0.5F, 1.3F);
+    }
+
+    public static boolean canLandAt(ServerPlayer player, Vec3 destination) {
+        return canLand(player.level(), player, player.getLocalBoundsForPose(Pose.STANDING).move(destination));
     }
 
     private static @Nullable Vec3 findLanding(ServerPlayer player) {

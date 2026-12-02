@@ -5,6 +5,7 @@ import io.github.magicrpg.ContainmentJars;
 import io.github.magicrpg.Goldenwood;
 import io.github.magicrpg.IronWastelands;
 import io.github.magicrpg.MagicRpg;
+import io.github.magicrpg.RiftVault;
 import io.github.magicrpg.StormReefs;
 import io.github.magicrpg.network.ArrowRainPayload;
 import io.github.magicrpg.network.LandingAmuletPayload;
@@ -89,6 +90,7 @@ public final class ClientRegistration {
         event.registerLayerDefinition(PaladinModel.LAYER, PaladinModel::createLayer);
         event.registerLayerDefinition(StormPilotModel.LAYER, StormPilotModel::createLayer);
         event.registerLayerDefinition(MeridianKeeperModel.LAYER, MeridianKeeperModel::createLayer);
+        event.registerLayerDefinition(RiftWeaverModel.LAYER, RiftWeaverModel::createLayer);
         for (var shape : CitySentryModel.Shape.values()) {
             event.registerLayerDefinition(shape.layer, () -> CitySentryModel.createLayer(shape));
         }
@@ -121,6 +123,7 @@ public final class ClientRegistration {
         event.registerEntityRenderer(MagicRpg.MEADOW_PALADIN.get(), PaladinRenderer::new);
         event.registerEntityRenderer(StormReefs.STORM_PILOT.get(), StormPilotRenderer::new);
         event.registerEntityRenderer(IronWastelands.MERIDIAN_KEEPER.get(), MeridianKeeperRenderer::new);
+        event.registerEntityRenderer(RiftVault.WEAVER.get(), RiftWeaverRenderer::new);
         event.registerEntityRenderer(MagicRpg.CITY_STONE_GUARD.get(),
             context -> new CitySentryRenderer(context, CitySentryModel.Shape.STONE));
         event.registerEntityRenderer(MagicRpg.HOLLOW_ARMOR.get(),

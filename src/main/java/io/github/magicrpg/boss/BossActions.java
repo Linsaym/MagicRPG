@@ -1,9 +1,11 @@
 package io.github.magicrpg.boss;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 import java.util.function.Function;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleOptions;
@@ -50,6 +52,29 @@ public final class BossActions {
             if (granted > 0) {
                 Vec3 at = position.apply(context);
                 context.level().sendParticles(particle, at.x, at.y, at.z, granted, spread.x, spread.y, spread.z, speed);
+            }
+        };
+    }
+
+    public static <B extends BossMob> BossAction<B> particleLine(Function<BossContext<B>, Vec3> start,
+                                                                Function<BossContext<B>, Vec3> end,
+                                                                ParticleOptions particle, int points) {
+        if (points < 2 || points > 96) {
+            throw new IllegalArgumentException("Particle lines require 2–96 points");
+        }
+        return context -> {
+            Vec3 from = start.apply(context);
+            Vec3 to = end.apply(context);
+            if (!finite(from) || !finite(to) || from.distanceToSqr(to) > BossZone.MAX_REACH * BossZone.MAX_REACH) {
+                return;
+            }
+            int granted = context.takeParticles(points);
+            if (granted < 2) {
+                return;
+            }
+            for (int i = 0; i < granted; i++) {
+                var at = from.lerp(to, (double) i / (granted - 1));
+                context.level().sendParticles(particle, at.x, at.y, at.z, 1, 0, 0, 0, 0);
             }
         };
     }
@@ -139,6 +164,59 @@ public final class BossActions {
             var horizontal = direction.apply(context).multiply(1, 0, 1);
             if (finite(horizontal) && horizontal.horizontalDistanceSqr() > 1.0E-8) {
                 move(context, horizontal.normalize().scale(speed).add(0, boss.getDeltaMovement().y, 0));
+            }
+        };
+    }
+
+    public static <B extends BossMob> BossAction<B> charge(Function<BossContext<B>, Vec3> destination, double speed,
+                                                           BiConsumer<BossContext<B>, LivingEntity> onContact) {
+        if (!(speed > 0 && speed <= 3)) {
+            throw new IllegalArgumentException("Charge speed must be in (0, 3]");
+        }
+        var key = new BossContext.Key<>(ChargeState.class);
+        return context -> {
+            var boss = context.boss();
+            var level = context.level();
+            var charge = context.recall(key).orElseGet(() -> {
+                var started = new ChargeState(destination.apply(context));
+                context.remember(key, started);
+                return started;
+            });
+            var offset = charge.destination.subtract(boss.position());
+            double distance = offset.length();
+            if (!(distance <= BossZone.MAX_REACH) || boss.isPassenger() || boss.isVehicle()) {
+                context.interrupt();
+                return;
+            }
+            if (distance <= 1.0E-6) {
+                return;
+            }
+
+            var step = offset.scale(Math.min(1, speed / distance));
+            var start = boss.getBoundingBox();
+            var swept = start.expandTowards(step);
+            if (!areaLoaded(level, swept)) {
+                context.interrupt();
+                return;
+            }
+            for (var shape : level.getBlockCollisions(boss, swept)) {
+                if (start.collidedAlongVector(step, shape.toAabbs())) {
+                    context.interrupt();
+                    return;
+                }
+            }
+
+            boss.getNavigation().stop();
+            boss.setDeltaMovement(Vec3.ZERO);
+            boss.setPos(boss.position().add(step));
+            for (var entity : level.getEntitiesOfClass(LivingEntity.class, swept, context::isHostile)) {
+                if (!context.isCasting()) {
+                    return;
+                }
+                if (start.collidedAlongVector(step, List.of(entity.getBoundingBox()))
+                    && charge.touched.add(entity.getUUID())) {
+                    onContact.accept(context, entity);
+                }
             }
         };
     }
@@ -238,6 +316,15 @@ public final class BossActions {
 
     private static boolean finite(Vec3 vector) {
         return Double.isFinite(vector.x) && Double.isFinite(vector.y) && Double.isFinite(vector.z);
+    }
+
+    private static final class ChargeState {
+        private final Vec3 destination;
+        private final Set<UUID> touched = new HashSet<>();
+
+        private ChargeState(Vec3 destination) {
+            this.destination = destination;
+        }
     }
 
     private static final class WaveState {

@@ -31,6 +31,7 @@ final class PortalLinks extends SavedData {
     private static final SavedDataType<PortalLinks> GOLDENWOOD_LINKS = type("goldenwood_portals");
     private static final SavedDataType<PortalLinks> WASTELANDS_LINKS = type("iron_wastelands_portals");
     private static final SavedDataType<PortalLinks> REEF_LINKS = type("storm_reefs_portals");
+    private static final SavedDataType<PortalLinks> VAULT_LINKS = type("rift_vault_portals");
 
     private static SavedDataType<PortalLinks> type(String id) {
         return new SavedDataType<>(MagicRpg.id(id), () -> new PortalLinks(List.of()),
@@ -112,6 +113,7 @@ final class PortalLinks extends SavedData {
             case MEADOWS -> MEADOW_LINKS;
             case IRON_WASTELANDS -> WASTELANDS_LINKS;
             case STORM_REEFS -> REEF_LINKS;
+            case RIFT_VAULT -> VAULT_LINKS;
         };
     }
 
@@ -345,6 +347,7 @@ final class PortalLinks extends SavedData {
         private static final SavedDataType<SharedReturns> MEADOWS = type("meadow_returns");
         private static final SavedDataType<SharedReturns> WASTELANDS = type("iron_wastelands_returns");
         private static final SavedDataType<SharedReturns> REEFS = type("storm_reefs_returns");
+        private static final SavedDataType<SharedReturns> VAULT = type("rift_vault_returns");
 
         private static SavedDataType<SharedReturns> type(String id) {
             return new SavedDataType<>(MagicRpg.id(id), () -> new SharedReturns(Map.of()),
@@ -363,6 +366,7 @@ final class PortalLinks extends SavedData {
                 case MEADOWS -> MEADOWS;
                 case IRON_WASTELANDS -> WASTELANDS;
                 case STORM_REEFS -> REEFS;
+                case RIFT_VAULT -> VAULT;
                 case GOLDENWOOD -> throw new IllegalArgumentException("Goldenwood links individual arches");
             };
             return level.getServer().overworld().getDataStorage().computeIfAbsent(type);

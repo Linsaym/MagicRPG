@@ -21,11 +21,10 @@ import net.minecraft.world.phys.Vec3;
 public final class MeadowPaladinFight {
     public static final int SWEEP = 1, SWEEP_CONTACT = 21, SWEEP_END = 39;
     public static final int HEW = 2, HEW_CONTACT = 28, HEW_END = 55;
-    public static final int RESONANCE = 3, RESONANCE_CONTACT = 33, RESONANCE_END = 67;
+    public static final int RESONANCE = 3, RESONANCE_CONTACT = 33, RESONANCE_LIFT = 74, RESONANCE_END = 82;
 
     private static final double SWEEP_START_RANGE = 4.15;
     private static final double HEW_START_RANGE = 3.65;
-    private static final double WAVE_REACH = 7.75;
     private static final int WAVE_END = RESONANCE_CONTACT + 14;
     private static final Identifier OPENING = MagicRpg.id("paladin_opening");
     private static final Identifier CRACKED = MagicRpg.id("paladin_cracked");
@@ -36,6 +35,15 @@ public final class MeadowPaladinFight {
     private static final DustParticleOptions LILAC_DUST = new DustParticleOptions(0xE4A6FF, 1.15F);
     private static final BossAbility<MeadowPaladin> SWEEP_ATTACK = sweep();
     private static final BossAbility<MeadowPaladin> HEW_ATTACK = hew();
+    private static final BossAbility<MeadowPaladin> SHORT_RESONANCE = resonance(
+        "paladin_short_resonance", 4.75, 5.25, 0, 10, .6)
+        .requires(cast -> cast.lastCompleted().isPresent())
+        .build();
+    private static final BossAbility<MeadowPaladin> FULL_RESONANCE = resonance(
+        "paladin_resonance", 5.75, 7.75, .95, 15, .8)
+        .requires(cast -> cast.lastCompleted().filter(SHORT_RESONANCE.id()::equals).isEmpty()
+            || cast.phaseTicks() >= RESONANCE_END)
+        .build();
 
     static final BossEncounter<MeadowPaladin> ENCOUNTER = new BossEncounter<>(
         context -> context.target().isPresent(),
@@ -45,8 +53,8 @@ public final class MeadowPaladinFight {
                 context.boss().getHealth() <= context.boss().getMaxHealth() / 2
                     && (context.phase().filter(CRACKED::equals).isPresent()
                         || context.boss().bossFight().activeAbility().isEmpty()),
-                List.of(resonance(), HEW_ATTACK, SWEEP_ATTACK)),
-            new BossEncounter.Phase<>(MagicRpg.id("paladin_guard"), List.of(HEW_ATTACK, SWEEP_ATTACK))
+                List.of(FULL_RESONANCE, HEW_ATTACK, SWEEP_ATTACK)),
+            new BossEncounter.Phase<>(MagicRpg.id("paladin_guard"), List.of(SHORT_RESONANCE, HEW_ATTACK, SWEEP_ATTACK))
         ));
 
     private MeadowPaladinFight() {}
@@ -88,9 +96,10 @@ public final class MeadowPaladinFight {
             .build();
     }
 
-    private static BossAbility<MeadowPaladin> resonance() {
+    private static BossAbility.Builder<MeadowPaladin> resonance(String name, double range, double radius,
+                                                                double forwardOffset, float damage, double knockback) {
         Function<BossContext<MeadowPaladin>, Vec3> center = cast -> ZONE.apply(cast).origin();
-        return attack("paladin_resonance", RESONANCE, RESONANCE_END, 5.75, new BossZone.Circle(WAVE_REACH), .95)
+        return attack(name, RESONANCE, RESONANCE_END, range, new BossZone.Circle(radius), forwardOffset)
             .cooldown(155).priority(30)
             .at(0, BossActions.sound(SoundEvents.AMETHYST_BLOCK_RESONATE, 1.6F, .63F))
             .at(19, BossActions.sound(SoundEvents.WARDEN_SONIC_CHARGE, .85F, 1.25F))
@@ -103,12 +112,11 @@ public final class MeadowPaladinFight {
                 BossActions.sound(SoundEvents.DEEPSLATE_BREAK, 1.2F, .69F),
                 floorBurst(center, 26)))
             .during(RESONANCE_CONTACT, WAVE_END, 1, BossActions.wave(RESONANCE_CONTACT, WAVE_END,
-                WAVE_REACH, .85, 2, center,
-                new BossActions.Damage<>(boss -> boss.damageSources().indirectMagic(boss, boss), 15, .8, true),
+                radius, .85, 2, center,
+                new BossActions.Damage<>(boss -> boss.damageSources().indirectMagic(boss, boss), damage, knockback, true),
                 LILAC_DUST))
             .at(WAVE_END + 1, exposure(RESONANCE_END - 3))
-            .at(RESONANCE_END - 7, BossActions.sound(SoundEvents.AMETHYST_BLOCK_CHIME, .95F, .65F))
-            .build();
+            .at(RESONANCE_LIFT - 3, BossActions.sound(SoundEvents.AMETHYST_BLOCK_CHIME, .95F, .65F));
     }
 
     private static BossAbility.Builder<MeadowPaladin> attack(String name, int clip, int end, double range,

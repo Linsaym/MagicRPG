@@ -54,3 +54,15 @@ private static final BossAbility<ExampleBoss> WAVE =
 ```
 
 Волна фиксирует центр при первом исполнении. Для движения между атаками можно добавить `at(tick, BossActions.dash(...))` либо отдельную способность. Для призыва и щита в контексте используются те же шаги. Рабочая комбинация призыва, щита и временной стены находится в сценарии `phaseAndCleanup` в [GameTest](../../src/gameTest/java/io/github/magicrpg/boss/test/BossEngineGameTests.java).
+
+## Рывок через цели
+
+Сохрани конечную точку во время подготовки и нарисуй по ней предупреждение. На каждом тике рывка вызывай один экземпляр действия.
+
+```java
+.during(LAUNCH, FLIGHT_END, 1, BossActions.charge(
+    c -> c.recall(DESTINATION).orElseThrow(), 2.5,
+    (c, victim) -> victim.hurtServer(c.level(), c.boss().damageSources().mobAttack(c.boss()), 12)))
+```
+
+Если рывок должен завершиться после гибели или ухода цели, оставь бой активным до конца способности. Этот вариант использует [Смотритель меридиана](../../src/main/java/io/github/magicrpg/entity/MeridianKeeperFight.java).

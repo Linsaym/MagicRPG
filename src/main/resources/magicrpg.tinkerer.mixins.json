@@ -3,7 +3,9 @@
   "package": "io.github.magicrpg.compat.tinkerer.mixin",
   "mixins": [
     "BloodSwordEventsMixin",
-    "FlightFocusGroundingMixin"
+    "FlightFocusGroundingMixin",
+    "TtResearchItemMixin",
+    "VampirismBossImmunityMixin"
   ],
   "injectors": {
     "defaultRequire": 1

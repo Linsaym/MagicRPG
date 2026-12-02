@@ -1,7 +1,10 @@
 package io.github.magicrpg.entity;
 
+import io.github.magicrpg.IronWastelands;
+import io.github.magicrpg.boss.BossAbility;
 import io.github.magicrpg.boss.BossFight;
 import io.github.magicrpg.boss.BossMob;
+import io.github.magicrpg.world.PortalRoute;
 import java.util.Comparator;
 import java.util.UUID;
 import net.minecraft.server.level.ServerBossEvent;
@@ -23,12 +26,14 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 public final class MeridianKeeper extends BossMob {
-    static final double ARENA_RADIUS = 10.5;
-    private static final double ARENA_HEIGHT = 6;
+    private static final double DEFAULT_ARENA_RADIUS = 10.5;
+    private static final int DEFAULT_DASH_RADIUS = 11;
+    static final double ARENA_HEIGHT = 6;
 
     private final BossFight<MeridianKeeper> fight = new BossFight<>(this, MeridianKeeperFight.ENCOUNTER);
     private final ServerBossEvent bossBar = new ServerBossEvent(UUID.randomUUID(), getType().getDescription(),
         BossEvent.BossBarColor.YELLOW, BossEvent.BossBarOverlay.PROGRESS);
+    private long chargeInterruptedAt = Long.MIN_VALUE;
 
     public MeridianKeeper(EntityType<? extends MeridianKeeper> type, Level level) {
         super(type, level);
@@ -58,6 +63,9 @@ public final class MeridianKeeper extends BossMob {
 
     @Override
     protected void customServerAiStep(ServerLevel level) {
+        if (!hasHome()) {
+            setHomeTo(blockPosition(), dashRadius());
+        }
         var target = getTarget();
         if (level.getDifficulty() == Difficulty.PEACEFUL) {
             setTarget(null);
@@ -79,9 +87,39 @@ public final class MeridianKeeper extends BossMob {
             || player.isCreative() || player.level() != level()) {
             return false;
         }
-        Vec3 offset = player.position().subtract(position());
+        Vec3 offset = player.position().subtract(arenaCenter());
+        double radius = arenaRadius();
         return offset.y >= -.35 && offset.y <= ARENA_HEIGHT
-            && offset.horizontalDistanceSqr() <= ARENA_RADIUS * ARENA_RADIUS;
+            && offset.horizontalDistanceSqr() <= radius * radius;
+    }
+
+    Vec3 arenaCenter() {
+        return hasHome() ? Vec3.atBottomCenterOf(getHomePosition()) : position();
+    }
+
+    double arenaRadius() {
+        return isMainCourt() ? IronWastelands.KEEPER_ARENA_RADIUS : DEFAULT_ARENA_RADIUS;
+    }
+
+    int dashRadius() {
+        return isMainCourt() ? IronWastelands.KEEPER_DASH_RADIUS : DEFAULT_DASH_RADIUS;
+    }
+
+    private boolean isMainCourt() {
+        return level().dimension().equals(PortalRoute.IRON_WASTELANDS.dimension())
+            && IronWastelands.KEEPER_POST.equals(hasHome() ? getHomePosition() : blockPosition());
+    }
+
+    boolean isCasting(BossAbility<MeridianKeeper> ability) {
+        return fight.activeAbility().orElse(null) == ability;
+    }
+
+    void markChargeInterrupted(long now) {
+        chargeInterruptedAt = now;
+    }
+
+    boolean chargeInterruptedLastTick(long now) {
+        return chargeInterruptedAt == now - 1;
     }
 
     void faceTarget(LivingEntity target) {

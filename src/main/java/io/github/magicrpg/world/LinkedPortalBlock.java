@@ -152,6 +152,7 @@ public final class LinkedPortalBlock extends Block implements Portal {
                 case MEADOWS -> ParticleTypes.END_ROD;
                 case IRON_WASTELANDS -> ParticleTypes.ASH;
                 case STORM_REEFS -> ParticleTypes.ELECTRIC_SPARK;
+                case RIFT_VAULT -> ParticleTypes.SOUL_FIRE_FLAME;
             };
             level.addParticle(particle, pos.getX() + random.nextDouble(), pos.getY() + random.nextDouble(),
                 pos.getZ() + random.nextDouble(), 0, 0.025, 0);

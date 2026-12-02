@@ -25,12 +25,15 @@ public final class StormPilotFight {
     public static final int SURF_END = 52;
     public static final int SURF_DURATION = 62;
     public static final int EYE_CLIP = 3;
-    public static final int EYE_CONTACT = 42;
-    public static final int EYE_DURATION = 74;
+    public static final int EYE_CONTACT = 64;
+    public static final int EYE_DURATION = EYE_CONTACT + 32;
 
     private static final BossContext.Key<BossZone.Placed> LINE_ZONE = new BossContext.Key<>(BossZone.Placed.class);
+    private static final BossContext.Key<BossZone.Placed> EYE_ZONE = new BossContext.Key<>(BossZone.Placed.class);
     private static final BossZone.Line LANE = new BossZone.Line(StormPilot.ARENA_RADIUS + 1, 2);
     private static final BossZone.Ring OUTER_RING = new BossZone.Ring(4.5, StormPilot.ARENA_RADIUS);
+    private static final BossZone.Circle INNER_BURST = new BossZone.Circle(7.5);
+    private static final double EYE_SWITCH_DISTANCE = 6;
     private static final BossZone.Circle SURF_SOURCE = new BossZone.Circle(2.5);
     private static final DustParticleOptions SPRAY = new DustParticleOptions(0x6FE8EE, 1.15F);
     private static final Identifier SHELL = MagicRpg.id("storm_pilot_shell");
@@ -81,12 +84,22 @@ public final class StormPilotFight {
 
     private static BossAbility<StormPilot> eyeOfTheStorm() {
         Function<BossContext<StormPilot>, BossZone.Placed> zone =
-            c -> OUTER_RING.at(c.boss().position(), 0, StormPilot.ARENA_HEIGHT);
+            c -> c.recall(EYE_ZONE).orElseThrow();
+        var warnInner = BossActions.warning(zone, ParticleTypes.FLAME, 80);
+        var warnOuter = BossActions.warning(zone, ParticleTypes.SOUL_FIRE_FLAME, 80);
         return BossAbility.<StormPilot>builder(MagicRpg.id("storm_pilot_eye"), EYE_DURATION)
             .priority(30).cooldown(180).animation(EYE_CLIP)
-            .at(0, c -> c.damageMultiplier(SHELL, .25F, EYE_CONTACT, BossContext.Scope.CAST))
-            .at(0, BossActions.sound(SoundEvents.CONDUIT_ACTIVATE, 1.2F, .65F))
-            .during(0, EYE_CONTACT - 1, 4, BossActions.warning(zone, ParticleTypes.SOUL_FIRE_FLAME, 80))
+            .at(0, c -> {
+                Vec3 origin = c.boss().position();
+                double distance = c.target().orElseThrow().position().subtract(origin).horizontalDistanceSqr();
+                boolean close = distance < EYE_SWITCH_DISTANCE * EYE_SWITCH_DISTANCE;
+                BossZone shape = close ? INNER_BURST : OUTER_RING;
+                c.remember(EYE_ZONE, shape.at(origin, 0, StormPilot.ARENA_HEIGHT));
+                c.damageMultiplier(SHELL, .25F, EYE_CONTACT, BossContext.Scope.CAST);
+                BossActions.<StormPilot>sound(SoundEvents.CONDUIT_ACTIVATE, 1.2F, close ? 1.2F : .65F).run(c);
+            })
+            .during(0, EYE_CONTACT - 1, 4, c ->
+                (zone.apply(c).shape() == INNER_BURST ? warnInner : warnOuter).run(c))
             .during(0, EYE_CONTACT - 1, 6, BossActions.particles(c -> c.boss().position().add(0, 2, 0),
                 ParticleTypes.ELECTRIC_SPARK, 12, new Vec3(.85, .7, .7), .07))
             .at(EYE_CONTACT, BossActions.warning(zone, ParticleTypes.ELECTRIC_SPARK, 96))

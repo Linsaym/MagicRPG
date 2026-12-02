@@ -1,12 +1,15 @@
 package io.github.magicrpg.boss;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -94,6 +97,17 @@ public final class BossContext<B extends BossMob> {
     public boolean temporaryBlock(BlockPos pos, BlockState state, int ticks, Scope scope) {
         requireCast();
         return fight.temporaryBlock(level, pos, state, ticks, scope);
+    }
+
+    public boolean removeFloor(List<BlockPos> positions, Predicate<BlockState> removable, int ticks) {
+        requireCast();
+        return fight.removeFloor(this, positions, removable, ticks);
+    }
+
+    public boolean startDrop(ServerPlayer player, Vec3 start, List<Vec3> landings,
+                             Vec3 recovery, int ticks, double speed) {
+        requireCast();
+        return isHostile(player) && fight.startDrop(player, start, landings, recovery, ticks, speed);
     }
 
     private void requireCast() {

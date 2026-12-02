@@ -6,6 +6,7 @@ import io.github.magicrpg.MagicRpg;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
@@ -47,6 +48,23 @@ final class BossArena extends SavedData {
         if (!original.isAir() || !level.getEntities(null, new AABB(pos)).isEmpty()) {
             return null;
         }
+        return change(level, pos, original, state, ticks);
+    }
+
+    boolean canRemove(ServerLevel level, BlockPos pos, Predicate<BlockState> removable) {
+        var state = level.getBlockState(pos);
+        return !entries.containsKey(pos) && !state.isAir() && !state.hasBlockEntity()
+            && state.getFluidState().isEmpty() && removable.test(state);
+    }
+
+    Entry remove(ServerLevel level, BlockPos pos, Predicate<BlockState> removable, int ticks) {
+        if (entries.size() >= MAX_PLACEMENTS || !canRemove(level, pos, removable)) {
+            return null;
+        }
+        return change(level, pos, level.getBlockState(pos), Blocks.AIR.defaultBlockState(), ticks);
+    }
+
+    private Entry change(ServerLevel level, BlockPos pos, BlockState original, BlockState state, int ticks) {
         var entry = new Entry(pos.immutable(), original, state);
         entry.expires = level.getGameTime() + ticks;
         entries.put(entry.pos(), entry);

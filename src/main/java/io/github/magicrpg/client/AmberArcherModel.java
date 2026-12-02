@@ -86,7 +86,7 @@ final class AmberArcherModel extends EntityModel<AmberArcherModel.State> {
         body.y += Math.abs(Mth.cos(step)) * walk * .75F + breath * .11F * state.walkWeight;
         body.xRot += .09F * walk;
         body.yRot += sway * .13F - .05F * state.walkWeight;
-        body.zRot += sway * .057F + .076F * state.walkWeight;
+        body.zRot += sway * .057F;
         hood.xRot += Mth.clamp(state.xRot * Mth.DEG_TO_RAD, -.39F, .43F) * state.walkWeight - body.xRot * .55F;
         hood.yRot += Mth.clamp(state.yRot * Mth.DEG_TO_RAD, -.48F, .48F) * state.walkWeight - sway * .10F;
         bow.z += Mth.cos(step) * 1.3F * walk;

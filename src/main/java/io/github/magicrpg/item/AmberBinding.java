@@ -1,9 +1,11 @@
 package io.github.magicrpg.item;
 
 import io.github.magicrpg.MagicRpg;
+import io.github.magicrpg.boss.BossDrop;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragonPart;
@@ -53,6 +55,12 @@ public final class AmberBinding {
         return until != null && entity.level().getGameTime() < until && living.isAlive();
     }
 
+    public static void release(Entity entity) {
+        if (entity.hasData(BOUND_UNTIL)) {
+            entity.removeData(BOUND_UNTIL);
+        }
+    }
+
     private static void onImpact(ProjectileImpactEvent event) {
         Projectile projectile = event.getProjectile();
         if (!(projectile.level() instanceof ServerLevel level)
@@ -63,6 +71,7 @@ public final class AmberBinding {
         Entity hitEntity = hit.getEntity();
         Entity target = hitEntity instanceof EnderDragonPart part ? part.parentMob : hitEntity;
         if (!(target instanceof LivingEntity living) || !living.isAlive() || living.isSpectator()
+            || living instanceof ServerPlayer player && BossDrop.isActive(player)
             || living instanceof Player defender && projectile.getOwner() instanceof Player attacker
                 && !attacker.canHarmPlayer(defender)) {
             return;
@@ -85,7 +94,7 @@ public final class AmberBinding {
         }
         if (!isBound(entity)) {
             if (entity.level() instanceof ServerLevel) {
-                entity.removeData(BOUND_UNTIL);
+                release(entity);
             }
             return;
         }

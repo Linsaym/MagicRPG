@@ -3,6 +3,7 @@ package io.github.magicrpg.world;
 import io.github.magicrpg.Goldenwood;
 import io.github.magicrpg.IronWastelands;
 import io.github.magicrpg.MagicRpg;
+import io.github.magicrpg.RiftVault;
 import io.github.magicrpg.StormReefs;
 import io.github.magicrpg.compat.reforged.ReforgedIntegration;
 import net.minecraft.core.BlockPos;
@@ -20,7 +21,8 @@ public enum PortalRoute {
     GOLDENWOOD("goldenwood", "goldenwood_frame", "goldenwood_no_space", null),
     IRON_WASTELANDS("iron_wastelands", "iron_wastelands_frame", "iron_wastelands_no_space",
         new BlockPos(0, 105, 56)),
-    STORM_REEFS("storm_reefs", "storm_reefs_frame", "storm_reefs_no_space", new BlockPos(0, 106, 64));
+    STORM_REEFS("storm_reefs", "storm_reefs_frame", "storm_reefs_no_space", new BlockPos(0, 106, 64)),
+    RIFT_VAULT("rift_vault", "rift_vault_frame", "rift_vault_no_space", new BlockPos(8, 112, 32));
 
     private static final String MESSAGE_PREFIX = "item.magicrpg.charred_fang.";
     private final ResourceKey<Level> dimension;
@@ -57,6 +59,7 @@ public enum PortalRoute {
             case GOLDENWOOD -> ReforgedIntegration.amberBlock();
             case IRON_WASTELANDS -> Blocks.IRON_BLOCK;
             case STORM_REEFS -> Blocks.DARK_PRISMARINE;
+            case RIFT_VAULT -> Blocks.COPPER_BLOCK.waxed().oxidized();
         };
     }
 
@@ -70,6 +73,7 @@ public enum PortalRoute {
             case GOLDENWOOD -> Goldenwood.PORTAL.get();
             case IRON_WASTELANDS -> IronWastelands.PORTAL.get();
             case STORM_REEFS -> StormReefs.PORTAL.get();
+            case RIFT_VAULT -> RiftVault.PORTAL.get();
         };
     }
 
@@ -79,6 +83,7 @@ public enum PortalRoute {
             case GOLDENWOOD -> Goldenwood.HONEY_BRICKS.get();
             case IRON_WASTELANDS -> IronWastelands.METAL_PLATES.get();
             case STORM_REEFS -> Blocks.PRISMARINE_BRICKS;
+            case RIFT_VAULT -> Blocks.POLISHED_BLACKSTONE_BRICKS;
         };
     }
 
@@ -88,6 +93,7 @@ public enum PortalRoute {
             case GOLDENWOOD -> state.is(Goldenwood.AMBER_GRASS.get()) || state.is(Goldenwood.HONEYSTONE.get());
             case IRON_WASTELANDS -> state.is(IronWastelands.ASHEN_SOIL.get()) || state.is(IronWastelands.METAL_PLATES.get());
             case STORM_REEFS -> state.is(Blocks.PRISMARINE_BRICKS) || state.is(Blocks.POLISHED_DEEPSLATE);
+            case RIFT_VAULT -> state.is(platform()) || state.is(Blocks.POLISHED_DEEPSLATE);
         };
     }
 

@@ -30,7 +30,7 @@ final class StormReefsMagic {
         diary(ENTRY, "minecraft:dark_prismarine", ReforgedIntegration.FANG_RESEARCH, 4, 2,
             Aspect.WATER, Aspect.WEATHER, page(ENTRY, 1), page(ENTRY, 2));
         TcRecipes.register(new CraftingRecipeRef(BELL, PILOT, MagicRpg.id("storm_bell"), TcStack.of(BELL)));
-        diary(PILOT, BELL, ENTRY, 4, 4, Aspect.WEATHER, Aspect.MECHANISM, page(PILOT, 1), page(PILOT, 2),
+        diary(PILOT, BELL, ENTRY, 4, 4, Aspect.WEATHER, Aspect.MECHANISM, page(PILOT, 2), page(PILOT, 1),
             ResearchPage.crafting(BELL));
         var heart = StormReefs.REEFHEART.getId().toString();
         diary(REEFHEART, heart, PILOT, 4, 6, Aspect.WATER, Aspect.LIFE, page(REEFHEART, 1));

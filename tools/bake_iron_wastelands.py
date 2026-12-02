@@ -6,7 +6,9 @@ import bake_goldenwood as island
 from bake_goldenwood import AIR, box, get_block, material, mix, set_block
 
 FLOOR = 104
-MERIDIAN_POST = (20, 45)
+MERIDIAN_POST = (1, -124)
+MERIDIAN_COURT_RADIUS = 25
+MERIDIAN_COMBAT_RADIUS = 19
 ASH = material("magicrpg:ashen_soil")
 RUST = material("magicrpg:rusted_iron")
 PLATES = material("magicrpg:metal_plates")
@@ -23,6 +25,7 @@ RAIL = material("iron_bars[east=true,west=true]")
 CHAINS = material("iron_chain[axis=y]")
 GLASS = material("gray_stained_glass")
 LIGHT = material("ochre_froglight")
+MOONLIGHT = material("sea_lantern")
 LAMP = material("lantern")
 HANGING = material("lantern[hanging=true]")
 IRON = material("iron_block")
@@ -124,8 +127,8 @@ def gate_and_roads():
     for x in (-5, 6):
         box(x, FLOOR + 1, 53, x, FLOOR + 3, 53, RUST)
         set_block(x, FLOOR + 4, 53, LAMP)
-    for z in (39, 27, 8, -18, -37):
-        for x in (-7, 9):
+    for x, first_z in ((-7, 47), (9, 39)):
+        for z in (first_z, 27, 8, -18, -37):
             box(x, FLOOR + 1, z, x, FLOOR + 3, z, RUST)
             set_block(x, FLOOR + 4, z, LAMP)
 
@@ -297,9 +300,9 @@ def street_details():
         if z % 4 == 0:
             for x in (14, 15, 16):
                 set_block(x, FLOOR, z, BEAM)
-    market_stall(-24, 23, torn=True)
-    market_stall(-18, 23)
-    for x, z in ((-12, 26), (-9, -44), (24, 24), (42, 24)):
+    market_stall(-20, 23, torn=True)
+    market_stall(-14, 23)
+    for x, z in ((-10, 28), (-9, -44), (24, 24), (42, 24)):
         if (x, z) in SURFACE and get_block(x, FLOOR + 1, z) == AIR:
             set_block(x, FLOOR + 1, z, SLAB)
             set_block(x + 1, FLOOR + 1, z, SLAB)
@@ -315,6 +318,9 @@ def city():
     factory(13, -18, 29, 8, -10)
     factory(47, -18, 63, 8, -8)
     factory(44, 26, 56, 36, 32)
+    box(18, FLOOR + 14, -12, 19, FLOOR + 23, -11, BASALT)
+    box(17, FLOOR + 23, -13, 20, FLOOR + 24, -10, RUST)
+    box(18, FLOOR + 23, -12, 19, FLOOR + 24, -11, AIR)
     for x, z in ((20, -15), (22, -6), (55, -4)):
         box(x - 1, FLOOR, z, x + 1, FLOOR, z, COPPER)
         box(x, FLOOR, z - 1, x, FLOOR, z + 1, COPPER)
@@ -328,21 +334,26 @@ def city():
     for x in range(-10, 12, 3):
         box(x, FLOOR + 12, 0, x, FLOOR + 13, 0, GRATE)
     for x in (-5, 2, 7):
-        box(x, FLOOR + 9, -1, x, FLOOR + 10, -1, CHAINS)
-        set_block(x, FLOOR + 8, -1, HANGING)
+        set_block(x, FLOOR + 10, -1, CHAINS)
+        set_block(x, FLOOR + 9, -1, HANGING)
+    meridian_marker(1, FLOOR + 14, 1)
 
 
 def wrecks():
-    # Fallen head beside the approach, with a dark visor and exposed neck.
-    box(-21, 103, 35, -12, 109, 43, RUST)
-    box(-20, 109, 36, -13, 110, 42, PLATES)
-    box(-20, 107, 43, -13, 108, 43, COAL)
-    for x in (-19, -14):
-        set_block(x, 107, 43, COPPER)
-    box(-17, 105, 33, -15, 107, 35, GRATE)
-    box(-23, 104, 29, -16, 106, 33, PLATES)
-    for x in (-25, -23, -21, -19):
-        box(x, 104, 28, x, 105, 31, RUST)
+    # Turn the fallen head toward the portal and leave room for both paths around it.
+    box(-18, 103, 31, -9, 107, 38, RUST)
+    box(-17, 104, 39, -10, 108, 39, RUST)
+    box(-17, 108, 31, -10, 109, 38, PLATES)
+    box(-16, 110, 32, -11, 110, 37, PLATES)
+    box(-17, 107, 39, -10, 108, 39, COAL)
+    box(-17, 108, 39, -14, 108, 39, PLATES)
+    box(-13, 109, 39, -10, 109, 39, PLATES)
+    set_block(-15, 107, 39, COPPER)
+    set_block(-11, 108, 39, COPPER)
+    box(-14, 105, 29, -12, 107, 31, GRATE)
+    box(-21, 104, 28, -14, 106, 30, PLATES)
+    for x in (-21, -19, -17):
+        box(x, 104, 27, x, 105, 29, RUST)
 
     # The remains of a second construct are visible above the far boulevard.
     box(-15, 104, -47, -11, 113, -43, RUST)
@@ -363,35 +374,196 @@ def wrecks():
             set_block(x, y + 1, z, SCRAP if sample < 4 else SLAB if sample < 7 else RUST)
 
 
-def meridian_court():
+def western_approach():
+    # The window past the head and the sheltered lane behind it branch off the avenue.
+    for x1, z1, x2, z2, axis in (
+            (-12, 44, -7, 46, "x"), (-24, 48, -6, 50, "x"),
+            (-24, 20, -22, 48, "z"), (-38, 16, -22, 21, "x")):
+        street(x1, z1, x2, z2, axis)
+        box(x1, FLOOR + 1, z1, x2, FLOOR + 2, z2, AIR)
+    box(-13, FLOOR + 1, 42, -12, FLOOR + 2, 43, RUST)
+    box(-12, FLOOR + 1, 44, -10, FLOOR + 1, 44, SLAB)
+    for x in range(-23, -6, 4):
+        set_block(x, FLOOR, 49, COPPER)
+    for z in range(19, 49, 4):
+        set_block(-23, FLOOR, z, COPPER)
+    for x in range(-37, -23, 3):
+        set_block(x, FLOOR, 19, COPPER)
+    for x, z in ((-25, 48), (-21, 27), (-39, 17)):
+        set_block(x, FLOOR + 1, z, RUST)
+        set_block(x, FLOOR + 2, z, LAMP)
+
+
+def gallery_stairs(x, start_z, facing):
+    direction = -1 if facing == "north" else 1
+    for step in range(6):
+        y = FLOOR + step + 1
+        z = start_z + direction * step
+        box(x, FLOOR, z, x + 1, y - 1, z, MASONRY)
+        box(x, y, z, x + 1, y, z, STAIRS[facing])
+        for side in (x - 1, x + 2):
+            box(side, FLOOR, z, side, y, z, RUST)
+            set_block(side, y + 1, z, GIRDERS)
+
+
+def western_gallery():
+    y = FLOOR + 6
+    gallery_stairs(-38, 15, "north")
+    box(-38, y, -19, -37, y, 9, PLATES)
+    box(-38, y + 1, -19, -37, y + 3, 9, AIR)
+
+    # The balcony faces the foundry yard past the corner of the next building.
+    box(-38, y, 6, -23, y, 9, PLATES)
+    box(-38, y + 1, 6, -24, y + 3, 9, AIR)
+    box(-27, y - 1, 6, -23, y - 1, 9, RUST)
+    for z in (6, 9):
+        for step in range(4):
+            set_block(-28 + step, y - 4 + step, z, RUST)
+    box(-27, y + 1, 6, -23, y + 1, 6, RAIL)
+    box(-23, y + 1, 7, -23, y + 1, 8, GIRDERS)
+    box(-36, y + 1, 9, -23, y + 1, 9, RAIL)
+    set_block(-24, y, 8, LIGHT)
+    for z in (-16, -8, 0, 8):
+        set_block(-38, y, z, COPPER)
+    for z in (-14, -2, 5):
+        set_block(-39, y + 1, z, RUST)
+        set_block(-39, y + 2, z, LAMP)
+
+    # Cross the north street into the archive, then descend behind the wreck.
+    box(-39, y, -20, -22, y, -18, PLATES)
+    box(-39, y + 1, -20, -27, y + 1, -20, RAIL)
+    box(-36, y + 1, -18, -22, y + 1, -18, RAIL)
+    box(-39, y + 1, -19, -39, y + 1, -18, GIRDERS)
+    box(-22, y + 1, -20, -22, y + 1, -19, GIRDERS)
+    box(-26, y, -32, -22, y, -21, PLATES)
+    for x in (-26, -22):
+        box(x, y - 1, -31, x, y - 1, -19, RUST)
+        box(x, y + 1, -31, x, y + 1, -21, GIRDERS)
+        for z in (-30, -20):
+            box(x, FLOOR, z, x, y - 1, z, RUST)
+            set_block(x, y + 1, z, RUST)
+            set_block(x, y + 2, z, LAMP)
+
+    box(-25, y, -45, -23, y, -32, PLATES)
+    box(-25, y + 1, -45, -23, y + 3, -32, AIR)
+    box(-22, y, -40, -19, y, -37, TILE)
+    box(-22, y + 1, -40, -19, y + 2, -37, AIR)
+    island.fixture(-20, y + 1, -38, "barrel[facing=west]", "chests/wasteland_archive")
+    set_block(-20, y + 2, -38, LAMP)
+    set_block(-23, y + 1, -45, GIRDERS)
+    gallery_stairs(-25, -51, "south")
+    box(-26, FLOOR - 1, -54, -6, FLOOR - 1, -52, MASONRY)
+    street(-26, -54, -6, -52, "x")
+    box(-26, FLOOR + 1, -54, -6, FLOOR + 2, -52, AIR)
+    for x in range(-24, -6, 4):
+        set_block(x, FLOOR, -53, COPPER)
+
+
+def meridian_symbols(x, y, z):
+    box(x - 4, y - 1, z, x - 2, y + 1, z, LIGHT)
+    for dx, dy in ((0, 2), (0, -2), (-2, 0), (2, 0)):
+        set_block(x - 3 + dx, y + dy, z, LIGHT)
+    for dx, dy in ((0, 2), (1, 2), (-1, 1), (0, 1), (-1, 0), (-1, -1), (0, -1), (0, -2), (1, -2)):
+        set_block(x + 3 + dx, y + dy, z, MOONLIGHT)
+
+
+def meridian_marker(x, y, z):
+    box(x - 6, y - 3, z - 1, x + 6, y + 3, z - 1, RUST)
+    box(x - 5, y - 2, z, x + 5, y + 2, z, MACHINE)
+    meridian_symbols(x, y, z)
+
+
+def meridian_island():
     cx, cz = MERIDIAN_POST
-    street(8, cz - 2, cx - 7, cz + 2, "x")
-    for x in range(cx - 11, cx + 12):
-        for z in range(cz - 11, cz + 12):
+    for x in range(cx - 31, cx + 32):
+        for z in range(cz - 31, cz + 32):
             dx, dz = x - cx, z - cz
             radius = hypot(dx, dz)
-            if radius > 11:
+            rim = 28 + 1.6 * sin(dx / 4) + 1.25 * cos((dx + dz) / 6)
+            if radius > rim:
                 continue
-            if SURFACE.get((x, z)) != FLOOR:
-                raise ValueError(f"Meridian court leaves the level ground at {(x, z)}")
+
+            top = FLOOR if radius <= MERIDIAN_COURT_RADIUS else FLOOR - 1 - int(radius - MERIDIAN_COURT_RADIUS)
+            depth = max(3, round(34 * (1 - (radius / rim) ** 2)) + mix(x // 3, z // 3, 20) % 5)
+            box(x, top - depth, z, x, top - 2, z, ROCK)
+            set_block(x, top - 1, z, BASALT)
+            if radius > MERIDIAN_COURT_RADIUS:
+                set_block(x, top, z, ASH if mix(x, z, 21) % 4 else SCRAP)
+                continue
 
             if radius <= 2.8:
                 stone = GRATE if 0 < radius and abs(dx) == abs(dz) else PLATES
-            elif radius >= 10.1 or dx == 0 or dz == 0:
+            elif abs(radius - MERIDIAN_COMBAT_RADIUS) < .5 or dx == 0 or dz == 0:
                 stone = COPPER
+            elif radius >= MERIDIAN_COURT_RADIUS - 1:
+                stone = PLATES
             elif abs(dx) == abs(dz):
                 stone = TILE
             else:
                 stone = PAVING if x < cx else MACHINE
             set_block(x, FLOOR - 1, z, MASONRY)
             set_block(x, FLOOR, z, stone)
-            set_block(x, FLOOR + 1, z, AIR)
 
-    for dx, dz in ((-11, -3), (-11, 3), (0, -11), (11, 0), (0, 11)):
+    for dx, dz in ((-19, 0), (19, 0), (0, -19), (0, 19), (-13, -13), (13, -13), (-13, 13), (13, 13)):
+        set_block(cx + dx, FLOOR, cz + dz, LIGHT)
+    for dx, dz in ((-24, -7), (24, -7), (-24, 7), (24, 7)):
         x, z = cx + dx, cz + dz
-        box(x, FLOOR, z, x, FLOOR + 2, z, MASONRY)
-        set_block(x, FLOOR + 2, z, COPPER)
-        set_block(x, FLOOR + 3, z, LAMP)
+        box(x, FLOOR - 2, z, x, FLOOR + 4, z, MASONRY)
+        set_block(x, FLOOR + 5, z, COPPER)
+        set_block(x, FLOOR + 6, z, LAMP)
+
+
+def meridian_station():
+    cx, cz = MERIDIAN_POST
+    z = cz - 23
+    y = FLOOR + 22
+    # The clock's piers sit beyond the Keeper's charge radius.
+    for x in (cx - 6, cx + 6):
+        box(x - 1, FLOOR, z - 1, x + 1, FLOOR + 18, z, MASONRY)
+        box(x, FLOOR + 2, z, x, FLOOR + 17, z, RUST)
+        for band in (FLOOR + 3, FLOOR + 9, FLOOR + 15):
+            box(x - 1, band, z, x + 1, band, z, COPPER)
+
+    for dx in range(-8, 9):
+        for dy in range(-8, 9):
+            radius = hypot(dx, dy)
+            if radius <= 8:
+                set_block(cx + dx, y + dy, z - 1, RUST)
+                set_block(cx + dx, y + dy, z, COPPER if radius >= 7 else MACHINE)
+    meridian_symbols(cx, y, z)
+    box(cx, y - 1, z, cx, y + 5, z, COPPER)
+    for dx, dy in ((-6, 0), (6, 0), (0, -6), (0, 6)):
+        set_block(cx + dx, y + dy, z, TILE)
+
+
+def meridian_bridge():
+    cx, cz = MERIDIAN_POST
+    north = cz + MERIDIAN_COURT_RADIUS
+    south = -53
+    box(cx - 3, FLOOR - 1, north, cx + 3, FLOOR, south, PLATES)
+    box(cx - 2, FLOOR + 1, north, cx + 2, FLOOR + 2, south, AIR)
+    box(cx, FLOOR, north, cx, FLOOR, south, COPPER)
+
+    for x in (cx - 3, cx + 3):
+        box(x, FLOOR + 1, north, x, FLOOR + 1, south - 2, GIRDERS)
+        for z in range(north + 1, south - 1, 6):
+            box(x, FLOOR - 3, z, x, FLOOR + 2, z, RUST)
+            set_block(x, FLOOR + 3, z, LAMP)
+        for z in range(north, south):
+            drop = 2 + min((z - north) % 12, (north - z) % 12)
+            set_block(x, FLOOR - drop, z, RUST)
+
+    for z in range(north + 3, south, 4):
+        set_block(cx - 2, FLOOR, z, GRATE)
+        set_block(cx + 2, FLOOR, z, GRATE)
+    for z in (north + 3, south - 8):
+        for x in (cx - 3, cx + 3):
+            box(x, FLOOR - 5, z, x, FLOOR + 5, z, RUST)
+        box(cx - 3, FLOOR + 6, z, cx + 3, FLOOR + 6, z, PLATES)
+        set_block(cx, FLOOR + 5, z, HANGING)
+    for x in (cx - 3, cx + 3):
+        box(x, FLOOR + 6, south - 8, x, FLOOR + 10, south - 8, RUST)
+    meridian_marker(cx, FLOOR + 12, south - 7)
 
 
 def inhabitants():
@@ -410,10 +582,10 @@ def inhabitants():
 
 
 MOBS = {
-    "iron_colossus": [(-3, 19), (3, -24)],
-    "flesh_titan": [(3, 31), (7, -13)],
-    "hollowed": [(11, 28), (14, 30), (10, -26), (15, -26), (52, 19)],
-    "zombie_thaumaturge": [(16, 26), (-40, 2)],
+    "iron_colossus": [(-2, 5), (3, -24)],
+    "flesh_titan": [(5, 8), (7, -13)],
+    "hollowed": [(11, 16), (14, 17), (10, -26), (15, -26), (52, 19)],
+    "zombie_thaumaturge": [(16, 16), (-40, 2)],
     "large_iron_golem": [(20, 16), (4, -14), (54, -22)],
 }
 DIMENSIONS = {"iron_colossus": (2, 8), "flesh_titan": (1, 5),
@@ -434,6 +606,10 @@ if __name__ == "__main__":
     city()
     street_details()
     wrecks()
-    meridian_court()
+    western_approach()
+    western_gallery()
+    meridian_island()
+    meridian_bridge()
+    meridian_station()
     inhabitants()
     island.export(allow_inhabitants=True)

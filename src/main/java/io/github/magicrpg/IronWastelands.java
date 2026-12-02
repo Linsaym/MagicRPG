@@ -30,7 +30,9 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
 
 public final class IronWastelands {
-    public static final BlockPos KEEPER_POST = new BlockPos(20, 105, 45);
+    public static final BlockPos KEEPER_POST = new BlockPos(1, 105, -124);
+    public static final int KEEPER_ARENA_RADIUS = 19;
+    public static final int KEEPER_DASH_RADIUS = 21;
 
     public static final DeferredBlock<Block> RUSTED_IRON = block("rusted_iron",
         properties -> properties.strength(4, 6).requiresCorrectToolForDrops().sound(SoundType.METAL));

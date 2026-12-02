@@ -215,6 +215,7 @@ public final class MagicRpg {
         Goldenwood.register(bus);
         IronWastelands.register(bus);
         StormReefs.register(bus);
+        RiftVault.register(bus);
         WayfarerMirrors.register(bus, BLOCKS, ITEMS);
         ContainmentJars.register(bus);
         ITEMS.register(bus);

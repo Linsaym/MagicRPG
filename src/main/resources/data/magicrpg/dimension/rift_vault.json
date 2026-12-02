@@ -1,0 +1,7 @@
+{
+  "type": "magicrpg:rift_vault",
+  "generator": {
+    "type": "magicrpg:rift_vault_island",
+    "biome": "magicrpg:rift_vault"
+  }
+}

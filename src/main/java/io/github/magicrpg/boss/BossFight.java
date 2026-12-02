@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
@@ -22,7 +23,7 @@ import net.minecraft.world.phys.Vec3;
 
 public final class BossFight<B extends BossMob> {
     private static final int MAX_SUMMONS = 12;
-    private static final int MAX_BLOCKS = 64;
+    private static final int MAX_BLOCKS = 128;
     private static final int MAX_MODIFIERS = 16;
 
     private final B boss;
@@ -31,6 +32,7 @@ public final class BossFight<B extends BossMob> {
     private final HashMap<Identifier, Modifier> modifiers = new HashMap<>();
     private final ArrayList<Summon> summons = new ArrayList<>();
     private final ArrayList<Placement> placements = new ArrayList<>();
+    private final HashMap<ServerPlayer, BossDrop> drops = new HashMap<>();
     private BossEncounter.Phase<B> phase;
     private long phaseStarted;
     private BossContext<B> cast;
@@ -238,7 +240,63 @@ public final class BossFight<B extends BossMob> {
         return true;
     }
 
+    boolean removeFloor(BossContext<B> context, List<BlockPos> positions, Predicate<BlockState> removable, int ticks) {
+        if (ticks < 1) {
+            throw new IllegalArgumentException("Floor removal duration must be positive");
+        }
+        var cells = positions.stream().map(BlockPos::immutable).distinct().toList();
+        if (cells.isEmpty() || cells.size() + placements.size() > MAX_BLOCKS) {
+            return false;
+        }
+        var level = context.level();
+        var arena = BossArena.get(level);
+        for (var cell : cells) {
+            if (!BossActions.loadedAndInside(level, Vec3.atCenterOf(cell), boss.position())
+                || !arena.canRemove(level, cell, removable)) {
+                return false;
+            }
+        }
+        var removed = new ArrayList<BossArena.Entry>(cells.size());
+        for (var cell : cells) {
+            var entry = arena.remove(level, cell, removable, ticks);
+            if (entry != null) {
+                removed.add(entry);
+            }
+            if (entry == null || !context.isCasting()) {
+                for (var change : removed) {
+                    arena.release(level, change);
+                }
+                return false;
+            }
+        }
+        for (var entry : removed) {
+            placements.add(new Placement(entry, Scope.CAST));
+        }
+        return true;
+    }
+
+    boolean startDrop(ServerPlayer player, Vec3 start, List<Vec3> landings, Vec3 recovery, int ticks, double speed) {
+        var originalCast = cast;
+        var drop = BossDrop.begin(player, boss, start, landings, recovery, ticks, speed);
+        if (drop == null) {
+            return false;
+        }
+        if (cast != originalCast) {
+            drop.recover(player);
+            return false;
+        }
+        drops.put(player, drop);
+        return true;
+    }
+
     private void expire(ServerLevel level, long now) {
+        if (!drops.isEmpty()) {
+            for (var entry : List.copyOf(drops.entrySet())) {
+                if (!entry.getValue().tick(entry.getKey(), boss, now)) {
+                    drops.remove(entry.getKey(), entry.getValue());
+                }
+            }
+        }
         modifiers.values().removeIf(modifier -> now >= modifier.expires());
         if (!summons.isEmpty()) {
             var expired = summons.stream().filter(summon -> now >= summon.expires() || summon.mob().isRemoved()).toList();
@@ -256,6 +314,11 @@ public final class BossFight<B extends BossMob> {
     }
 
     private void clear(ServerLevel level, Scope scope) {
+        if (scope == Scope.CAST && !drops.isEmpty()) {
+            var falling = new HashMap<>(drops);
+            drops.clear();
+            falling.forEach((player, drop) -> drop.recover(player));
+        }
         modifiers.values().removeIf(modifier -> modifier.scope() == scope);
         List<Summon> expiredSummons = summons.isEmpty() ? List.of()
             : summons.stream().filter(summon -> summon.scope() == scope).toList();

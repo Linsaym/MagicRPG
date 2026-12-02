@@ -8,6 +8,7 @@ import io.github.magicrpg.boss.BossAbility;
 import io.github.magicrpg.boss.BossAction;
 import io.github.magicrpg.boss.BossActions;
 import io.github.magicrpg.boss.BossContext.Scope;
+import io.github.magicrpg.boss.BossDrop;
 import io.github.magicrpg.boss.BossEncounter;
 import io.github.magicrpg.boss.BossFight;
 import io.github.magicrpg.boss.BossMob;
@@ -20,8 +21,10 @@ import io.github.magicrpg.boss.animation.AnimationPlayer;
 import io.github.magicrpg.boss.animation.BoneTransform;
 import io.github.magicrpg.boss.animation.Curve;
 import io.github.magicrpg.boss.animation.KeyframeTrack;
+import io.github.magicrpg.compat.reforged.LandingAmulet;
 import io.github.magicrpg.entity.MeridianKeeper;
 import io.github.magicrpg.entity.MeridianKeeperFight;
+import io.github.magicrpg.entity.RiftWeaverFight;
 import io.github.magicrpg.entity.StormPilotFight;
 import io.github.magicrpg.item.AmberBinding;
 import java.util.ArrayList;
@@ -41,6 +44,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
@@ -78,15 +82,20 @@ public final class BossEngineGameTests {
         Map.entry("scheduling_and_combos", BossEngineGameTests::schedulingAndCombos),
         Map.entry("phase_and_cleanup", BossEngineGameTests::phaseAndCleanup),
         Map.entry("movement_and_wave", BossEngineGameTests::movementAndWave),
+        Map.entry("charge_through_targets", BossEngineGameTests::chargeThroughTargets),
         Map.entry("expiry_and_reset", BossEngineGameTests::expiryAndReset),
         Map.entry("player_targeting", BossEngineGameTests::playerTargeting),
         Map.entry("player_pin", BossEngineGameTests::playerPin),
-        Map.entry("storm_pilot_eye", BossEngineGameTests::stormPilotEye),
+        Map.entry("floor_removal", BossEngineGameTests::floorRemoval),
+        Map.entry("timed_drop", BossEngineGameTests::timedDrop),
+        Map.entry("storm_pilot_eye", test -> stormPilotEye(test, false)),
+        Map.entry("storm_pilot_inner_burst", test -> stormPilotEye(test, true)),
         Map.entry("meridian_keeper_eclipse", BossEngineGameTests::meridianKeeperEclipse),
         Map.entry("meridian_keeper_last_hour", BossEngineGameTests::meridianKeeperLastHour),
         Map.entry("meridian_keeper_last_hour_interrupt", BossEngineGameTests::meridianKeeperLastHourInterrupt),
         Map.entry("boss_respawn", BossEngineGameTests::bossRespawn),
-        Map.entry("boss_grounding", BossEngineGameTests::bossGrounding)
+        Map.entry("boss_grounding", BossEngineGameTests::bossGrounding),
+        Map.entry("boss_vulnerability", BossEngineGameTests::bossVulnerability)
     );
 
     static {
@@ -103,7 +112,11 @@ public final class BossEngineGameTests {
                 new TestEnvironmentDefinition.SetDifficulty(Difficulty.NORMAL));
             TESTS.keySet().forEach(name -> {
                 var function = ResourceKey.create(Registries.TEST_FUNCTION, id(name));
-                int timeout = name.startsWith("meridian_keeper_last_hour") ? 240 : 100;
+                int timeout = switch (name) {
+                    case "boss_vulnerability" -> 620;
+                    case "meridian_keeper_last_hour", "meridian_keeper_last_hour_interrupt" -> 240;
+                    default -> 100;
+                };
                 event.registerTest(id(name), new FunctionGameTestInstance(function,
                     new TestData<>(environment, id("arena"), timeout, 0, true)));
             });
@@ -299,24 +312,26 @@ public final class BossEngineGameTests {
         });
     }
 
-    private static void stormPilotEye(GameTestHelper test) {
-        var local = new Vec3(5.5, 1, 6.5);
+    private static void stormPilotEye(GameTestHelper test, boolean innerBurst) {
+        var local = new Vec3(4.5, 1, 6.5);
         var origin = test.absoluteVec(local);
         var pilot = test.spawn(StormReefs.STORM_PILOT.get(), local);
         pilot.anchorAt(BlockPos.containing(origin));
-        var sheltered = addPlayer(test, "sheltered", test.absoluteVec(local.add(2, 0, 0)), GameType.SURVIVAL);
-        var exposed = addPlayer(test, "exposed", test.absoluteVec(local.add(5.25, 0, 0)), GameType.SURVIVAL);
-        pilot.setTarget(sheltered);
+        var near = addPlayer(test, "near", test.absoluteVec(local.add(2, 0, 0)), GameType.SURVIVAL);
+        var far = addPlayer(test, "far", test.absoluteVec(local.add(8, 0, 0)), GameType.SURVIVAL);
+        var exposed = innerBurst ? near : far;
+        var sheltered = innerBurst ? far : near;
+        pilot.setTarget(exposed);
         pilot.setHealth(pilot.getMaxHealth() / 2);
 
         test.runAfterDelay(StormPilotFight.EYE_CONTACT + 6, () -> {
             try {
                 test.assertValueEqual(pilot.animationCue().clip(), StormPilotFight.EYE_CLIP,
-                    "The Storm Pilot starts the ring attack at half health");
-                test.assertValueEqual(sheltered.getHealth(), 20F, "The eye of the storm shelters the player");
-                test.assertTrue(exposed.getHealth() < 20F, "The same cast strikes another player in the outer ring");
+                    "The Storm Pilot uses the eye at half health");
+                test.assertTrue(exposed.getHealth() < 20F, "The discharge hits the chosen zone");
+                test.assertValueEqual(sheltered.getHealth(), 20F, "The other distance is safe from this discharge");
             } finally {
-                for (var player : List.of(sheltered, exposed)) {
+                for (var player : List.of(near, far)) {
                     test.getLevel().removePlayerImmediately(player, Entity.RemovalReason.DISCARDED);
                 }
             }
@@ -324,27 +339,51 @@ public final class BossEngineGameTests {
         });
     }
 
+    private static void chargeThroughTargets(GameTestHelper test) {
+        var destination = test.absoluteVec(new Vec3(12.5, 1, 2.5));
+        var onPath = test.spawn(EntityTypes.PIG, new Vec3(4.7, 1, 2.5));
+        var toTheSide = test.spawn(EntityTypes.PIG, new Vec3(4.7, 1, 4));
+        var behindWall = test.spawn(EntityTypes.PIG, new Vec3(9.5, 1, 2.5));
+        for (var pig : List.of(onPath, toTheSide, behindWall)) {
+            pig.setNoAi(true);
+        }
+        test.setBlock(new BlockPos(8, 1, 2), Blocks.STONE);
+
+        var contacts = new ArrayList<LivingEntity>();
+        var charge = BossAbility.<DummyBoss>builder(id("charge"), 8).cooldown(100)
+            .during(1, 8, 1, BossActions.charge(c -> destination, 2.5, (c, target) -> contacts.add(target)))
+            .at(8, c -> test.fail("The wall must interrupt the charge"))
+            .build();
+        var boss = spawn(test, encounter(new BossEncounter.Phase<>(id("opening"), List.of(charge))));
+        test.runAfterDelay(10, () -> {
+            test.assertValueEqual(contacts, List.of(onPath), "The charge crosses one target and contacts it once");
+            test.assertTrue(boss.position().distanceToSqr(test.absoluteVec(new Vec3(7.5, 1, 2.5))) < .01,
+                "The boss stops before the wall after passing the target");
+            test.succeed();
+        });
+    }
+
     private static void meridianKeeperEclipse(GameTestHelper test) {
         var keeper = test.spawn(IronWastelands.MERIDIAN_KEEPER.get(), new Vec3(5.5, 1, 5.5));
         var origin = keeper.position();
-        var cardinal = addPlayer(test, "cardinal", origin.add(4, 0, 0), GameType.SURVIVAL);
-        var diagonal = addPlayer(test, "diagonal", origin.add(3, 0, 3), GameType.SURVIVAL);
-        keeper.setTarget(cardinal);
+        var firstSector = addPlayer(test, "first_sector", origin.add(-2, 0, 4), GameType.SURVIVAL);
+        var secondSector = addPlayer(test, "second_sector", origin.add(2, 0, 4), GameType.SURVIVAL);
+        keeper.setTarget(firstSector);
         keeper.setHealth(keeper.getMaxHealth() / 2);
 
         test.runAfterDelay(MeridianKeeperFight.ECLIPSE_FIRST + 6, () -> {
             test.assertValueEqual(keeper.animationCue().clip(), MeridianKeeperFight.ECLIPSE_CLIP,
                 "Half health opens the eclipse");
-            test.assertTrue(cardinal.getHealth() < 20F, "The first cross hits the cardinal line");
-            test.assertValueEqual(diagonal.getHealth(), 20F, "The first cross leaves the diagonal clear");
+            test.assertTrue(firstSector.getHealth() < 20F, "The first strike hits the orange sector");
+            test.assertValueEqual(secondSector.getHealth(), 20F, "The first strike leaves the next sector clear");
         });
         test.runAfterDelay(MeridianKeeperFight.ECLIPSE_SECOND + 6, () -> {
             try {
-                test.assertTrue(diagonal.getHealth() < 20F, "The second cross sweeps the diagonal");
-                test.assertValueEqual(cardinal.getHealth(), diagonal.getHealth(),
-                    "Each position is struck by one cross only");
+                test.assertTrue(secondSector.getHealth() < 20F, "The second strike hits the blue sector");
+                test.assertValueEqual(firstSector.getHealth(), secondSector.getHealth(),
+                    "Each sector is struck once");
             } finally {
-                for (var player : List.of(cardinal, diagonal)) {
+                for (var player : List.of(firstSector, secondSector)) {
                     test.getLevel().removePlayerImmediately(player, Entity.RemovalReason.DISCARDED);
                 }
             }
@@ -353,11 +392,11 @@ public final class BossEngineGameTests {
     }
 
     private static void meridianKeeperLastHour(GameTestHelper test) {
-        var keeper = test.spawn(IronWastelands.MERIDIAN_KEEPER.get(), new Vec3(5.5, 1, 5.5));
+        var keeper = test.spawn(IronWastelands.MERIDIAN_KEEPER.get(), new Vec3(2.5, 1, 5.5));
         var origin = keeper.position();
-        var archer = addPlayer(test, "plain_bow", origin.add(4, 0, 0), GameType.SURVIVAL);
-        var partner = addPlayer(test, "with_totem", origin.add(0, 0, -4), GameType.SURVIVAL);
-        var late = addPlayer(test, "late_arrival", origin.add(2, 0, 4), GameType.SPECTATOR);
+        var archer = addPlayer(test, "plain_bow", origin.add(4, 0, 1), GameType.SURVIVAL);
+        var partner = addPlayer(test, "with_totem", origin.add(6, 0, 1.5), GameType.SPECTATOR);
+        var dodger = addPlayer(test, "dodger", origin.add(4, 0, 5), GameType.SURVIVAL);
         keeper.setTarget(archer);
         float halfHealth = keeper.getMaxHealth() / 2;
         keeper.setHealth(halfHealth);
@@ -367,24 +406,25 @@ public final class BossEngineGameTests {
                 "The Last Hour follows the eclipse"))
             .thenExecute(() -> {
                 archer.setHealth(archer.getMaxHealth());
-                partner.setHealth(partner.getMaxHealth());
                 partner.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.TOTEM_OF_UNDYING));
                 shootAtKeeper(test, archer, keeper, new ItemStack(Items.BOW));
-                late.setGameMode(GameType.SURVIVAL);
+                partner.setGameMode(GameType.SURVIVAL);
             })
             .thenExecuteAfter(MeridianKeeperFight.LAST_HOUR_CONTACT - 4, () -> {
                 test.assertTrue(keeper.getHealth() < halfHealth, "The ordinary arrow hit the Keeper");
                 test.assertValueEqual(keeper.animationCue().clip(), MeridianKeeperFight.LAST_HOUR_CLIP,
                     "An ordinary arrow does not cancel the charge");
                 test.assertTrue(archer.isAlive() && partner.isAlive(), "The cast waits through its warning");
+                test.assertValueEqual(keeper.position(), origin, "The Keeper stays in place during preparation");
             })
-            .thenExecuteAfter(8, () -> {
+            .thenExecuteAfter(12, () -> {
                 try {
                     test.assertTrue(!archer.isAlive() && !partner.isAlive(),
-                        "The completed cast kills both warned players, including the totem holder");
-                    test.assertTrue(late.isAlive(), "A player who entered after the warning is spared");
+                        "Contact kills both players in the lane, including the late totem holder");
+                    test.assertTrue(dodger.isAlive(), "A player outside the lane survives");
+                    test.assertTrue(keeper.getX() > partner.getX() + 3, "The Keeper travels through both players");
                 } finally {
-                    for (var player : List.of(archer, partner, late)) {
+                    for (var player : List.of(archer, partner, dodger)) {
                         test.getLevel().removePlayerImmediately(player, Entity.RemovalReason.DISCARDED);
                     }
                 }
@@ -394,7 +434,8 @@ public final class BossEngineGameTests {
 
     private static void meridianKeeperLastHourInterrupt(GameTestHelper test) {
         var keeper = test.spawn(IronWastelands.MERIDIAN_KEEPER.get(), new Vec3(5.5, 1, 5.5));
-        var archer = addPlayer(test, "amber_bow", keeper.position().add(4, 0, 0), GameType.SURVIVAL);
+        var origin = keeper.position();
+        var archer = addPlayer(test, "amber_bow", origin.add(4, 0, 1), GameType.SURVIVAL);
         keeper.setTarget(archer);
         keeper.setHealth(keeper.getMaxHealth() / 2);
 
@@ -405,12 +446,13 @@ public final class BossEngineGameTests {
                 () -> shootAtKeeper(test, archer, keeper, new ItemStack(Goldenwood.AMBER_BOW.get())))
             .thenExecuteAfter(8, () -> {
                 test.assertTrue(AmberBinding.isBound(keeper), "An Amber Bow shot immobilizes the Keeper");
-                test.assertTrue(keeper.animationCue().clip() != MeridianKeeperFight.LAST_HOUR_CLIP,
-                    "Binding interrupts the charge before contact");
+                test.assertValueEqual(keeper.animationCue().clip(), MeridianKeeperFight.OPEN_CORE_CLIP,
+                    "Binding interrupts the charge and exposes the core");
             })
             .thenExecuteAfter(8, () -> {
                 try {
                     test.assertTrue(archer.isAlive(), "The interrupted cast never hits");
+                    test.assertValueEqual(keeper.position(), origin, "Binding prevents the Keeper from launching");
                 } finally {
                     test.getLevel().removePlayerImmediately(archer, Entity.RemovalReason.DISCARDED);
                 }
@@ -423,6 +465,79 @@ public final class BossEngineGameTests {
         archer.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.ARROW));
         archer.lookAt(EntityAnchorArgument.Anchor.EYES, keeper.getBoundingBox().getCenter());
         bow.releaseUsing(test.getLevel(), archer, bow.getUseDuration(archer) - 20);
+    }
+
+    private static void floorRemoval(GameTestHelper test) {
+        var left = new BlockPos(4, 1, 4);
+        var right = left.east();
+        var chest = right.east();
+        test.setBlock(left, Blocks.STONE);
+        test.setBlock(right, Blocks.COBBLESTONE);
+        test.setBlock(chest, Blocks.CHEST);
+        var floor = List.of(test.absolutePos(left), test.absolutePos(right));
+        var drop = BossAbility.<DummyBoss>builder(id("remove_floor"), 60).cooldown(100)
+            .at(0, context -> {
+                test.assertTrue(!context.removeFloor(List.of(floor.getFirst(), test.absolutePos(chest)),
+                    state -> true, 60), "A floor batch cannot remove a block entity");
+                test.assertBlockPresent(Blocks.STONE, left);
+                test.assertBlockPresent(Blocks.CHEST, chest);
+                test.assertTrue(context.removeFloor(floor, state -> state.is(Blocks.STONE)
+                    || state.is(Blocks.COBBLESTONE), 60), "Both floor cells are removed");
+                test.assertBlockPresent(Blocks.AIR, left);
+                test.assertBlockPresent(Blocks.AIR, right);
+            })
+            .build();
+        var boss = spawn(test, encounter(new BossEncounter.Phase<>(id("opening"), List.of(drop))));
+        test.runAfterDelay(5, () -> {
+            test.setBlock(right, Blocks.DEEPSLATE);
+            boss.bossFight().interrupt();
+            test.assertBlockPresent(Blocks.STONE, left);
+            test.assertBlockPresent(Blocks.DEEPSLATE, right);
+            test.succeed();
+        });
+    }
+
+    private static void timedDrop(GameTestHelper test) {
+        var start = test.absoluteVec(new Vec3(5.5, 3, 6.5));
+        var firstPad = test.absoluteVec(new Vec3(3.5, 1, 8.5));
+        var secondPad = test.absoluteVec(new Vec3(7.5, 1, 8.5));
+        var rescuer = addPlayer(test, "rescuer", start, GameType.SURVIVAL);
+        var unrescued = addPlayer(test, "unrescued", start.add(1, 0, 0), GameType.SURVIVAL);
+        int ticks = RiftWeaverFight.RESCUE_TICKS;
+        var drop = BossAbility.<DummyBoss>builder(id("controlled_fall"), ticks + 15).cooldown(100)
+            .at(0, context -> {
+                test.assertTrue(context.startDrop(rescuer, start, List.of(firstPad, secondPad),
+                    firstPad, ticks, .1), "First participant starts falling");
+                test.assertTrue(context.startDrop(unrescued, start.add(1, 0, 0), List.of(secondPad, firstPad),
+                    secondPad, ticks, .1), "Second participant starts falling");
+            })
+            .build();
+        spawn(test, new BossEncounter<>(context -> true, (boss, entity) -> entity == rescuer || entity == unrescued,
+            List.of(new BossEncounter.Phase<>(id("opening"), List.of(drop)))));
+        test.runAfterDelay(6, () -> {
+            test.assertTrue(BossDrop.findLanding(rescuer, LandingAmulet.RADIUS, secondPad::equals) == null,
+                "Another faller's reserved pad stays free");
+            LandingAmulet.activate(rescuer);
+            test.assertTrue(BossDrop.isActive(rescuer), "An unequipped player cannot use the amulet rescue");
+        });
+        test.runAfterDelay(ticks - 4, () -> {
+            test.assertTrue(rescuer.isAlive() && unrescued.isAlive(), "Falling players get the full rescue window");
+            test.assertValueEqual(BossDrop.findLanding(rescuer, LandingAmulet.RADIUS, firstPad::equals), firstPad,
+                "The reserved pad remains in range near the deadline");
+            BossDrop.complete(rescuer);
+        });
+        test.runAfterDelay(ticks + 5, () -> {
+            try {
+                test.assertTrue(rescuer.isAlive() && !unrescued.isAlive(), "Only the completed rescue avoids the void");
+                test.assertTrue(!BossDrop.isActive(rescuer) && !BossDrop.isActive(unrescued),
+                    "Both outcomes clear the controlled fall");
+            } finally {
+                for (var player : List.of(rescuer, unrescued)) {
+                    test.getLevel().removePlayerImmediately(player, Entity.RemovalReason.DISCARDED);
+                }
+            }
+            test.succeed();
+        });
     }
 
     private static FakePlayer addPlayer(GameTestHelper test, String name, Vec3 at, GameType mode) {
@@ -519,6 +634,49 @@ public final class BossEngineGameTests {
                 test.succeed();
             });
         });
+    }
+
+    private static void bossVulnerability(GameTestHelper test) {
+        var level = test.getLevel();
+        var origin = test.absoluteVec(new Vec3(5.5, 1, 4.5));
+        var player = addPlayer(test, "series", origin, GameType.SURVIVAL);
+        var ally = addPlayer(test, "series_ally", origin.add(1, 0, 0), GameType.SURVIVAL);
+        var encounter = new BossEncounter<DummyBoss>(List.of(new BossEncounter.Phase<>(id("opening"), List.of())));
+        var boss = spawn(test, encounter);
+        var otherBoss = spawn(test, encounter);
+        var strike = boss.damageSources().mobAttack(boss);
+        var bolt = test.spawn(Goldenwood.BOLT.get(), new Vec3(2.5, 3, 2.5));
+
+        assertPlayerDamage(test, player, strike, 4F);
+        test.assertTrue(!player.hurtServer(level, strike, 4F), "Damage cooldown rejects an immediate repeat");
+        assertPlayerDamage(test, player, boss.damageSources().indirectMagic(bolt, boss), 5F);
+        bolt.discard();
+
+        assertPlayerDamage(test, ally, strike, 4F);
+        assertPlayerDamage(test, player, otherBoss.damageSources().mobAttack(otherBoss), 4F);
+        assertPlayerDamage(test, player, player.damageSources().magic(), 4F);
+        for (int expected = 6; expected <= 9; expected++) {
+            assertPlayerDamage(test, player, strike, expected);
+        }
+
+        test.runAfterDelay(599, () -> assertPlayerDamage(test, player, strike, 10F));
+        test.runAfterDelay(600, () -> {
+            try {
+                assertPlayerDamage(test, player, strike, 11F);
+                assertPlayerDamage(test, ally, strike, 4F);
+            } finally {
+                level.removePlayerImmediately(player, Entity.RemovalReason.DISCARDED);
+                level.removePlayerImmediately(ally, Entity.RemovalReason.DISCARDED);
+            }
+            test.succeed();
+        });
+    }
+
+    private static void assertPlayerDamage(GameTestHelper test, FakePlayer player, DamageSource source, float expected) {
+        player.setHealth(player.getMaxHealth());
+        player.damageCooldownTime = 0;
+        test.assertTrue(player.hurtServer(test.getLevel(), source, 4F), "The test hit landed");
+        test.assertValueEqual(player.getMaxHealth() - player.getHealth(), expected, "Damage from the hit");
     }
 
     private static void playerPin(GameTestHelper test) {

@@ -1,0 +1,6 @@
+{
+  "variants": {
+    "axis=x": {"model": "magicrpg:block/rift_vault_portal"},
+    "axis=z": {"model": "magicrpg:block/rift_vault_portal", "y": 90}
+  }
+}
