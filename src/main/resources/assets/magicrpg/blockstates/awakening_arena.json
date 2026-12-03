@@ -1,0 +1,52 @@
+{
+  "variants": {
+    "tile=white_stone": {
+      "model": "magicrpg:block/white_stone"
+    },
+    "tile=deepslate": {
+      "model": "minecraft:block/deepslate_tiles"
+    },
+    "tile=amethyst": {
+      "model": "minecraft:block/amethyst_block"
+    },
+    "tile=lilac_mosaic": {
+      "model": "minecraft:block/purple_glazed_terracotta"
+    },
+    "tile=honeystone": {
+      "model": "magicrpg:block/honeystone_bricks"
+    },
+    "tile=mossy_bricks": {
+      "model": "minecraft:block/mossy_stone_bricks"
+    },
+    "tile=goldenwood": {
+      "model": "magicrpg:block/goldenwood_planks"
+    },
+    "tile=amber": {
+      "model": "thaumcraft:block/amber_block"
+    },
+    "tile=tuff": {
+      "model": "minecraft:block/tuff_bricks"
+    },
+    "tile=copper": {
+      "model": "minecraft:block/cut_copper"
+    },
+    "tile=weathered_copper": {
+      "model": "minecraft:block/weathered_cut_copper"
+    },
+    "tile=copper_bulb": {
+      "model": "minecraft:block/copper_bulb_lit"
+    },
+    "tile=basalt": {
+      "model": "minecraft:block/polished_basalt"
+    },
+    "tile=dark_prismarine": {
+      "model": "minecraft:block/dark_prismarine"
+    },
+    "tile=prismarine": {
+      "model": "minecraft:block/prismarine_bricks"
+    },
+    "tile=sea_lantern": {
+      "model": "minecraft:block/sea_lantern"
+    }
+  }
+}

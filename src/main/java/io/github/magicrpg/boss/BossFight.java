@@ -1,9 +1,12 @@
 package io.github.magicrpg.boss;
 
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.magicrpg.boss.BossContext.Scope;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Predicate;
@@ -19,16 +22,23 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 
 public final class BossFight<B extends BossMob> {
     private static final int MAX_SUMMONS = 12;
     private static final int MAX_BLOCKS = 128;
     private static final int MAX_MODIFIERS = 16;
+    private static final String ATTACK_TUNING = "BossAttackTuning";
+    private static final Codec<Map<Identifier, AttackTuning>> TUNING_CODEC =
+        Codec.unboundedMap(Identifier.CODEC, AttackTuning.CODEC);
 
     private final B boss;
     private final BossEncounter<B> encounter;
-    private final HashMap<Identifier, Long> cooldowns = new HashMap<>();
+    private final List<BossAbility<B>> attacks;
+    private final Map<Identifier, AttackTuning> tuning = new HashMap<>();
+    private final Map<Identifier, Long> lastStarts = new HashMap<>();
     private final HashMap<Identifier, Modifier> modifiers = new HashMap<>();
     private final ArrayList<Summon> summons = new ArrayList<>();
     private final ArrayList<Placement> placements = new ArrayList<>();
@@ -43,6 +53,8 @@ public final class BossFight<B extends BossMob> {
     public BossFight(B boss, BossEncounter<B> encounter) {
         this.boss = Objects.requireNonNull(boss);
         this.encounter = Objects.requireNonNull(encounter);
+        attacks = encounter.phases().stream().flatMap(phase -> phase.abilities().stream())
+            .filter(ability -> ability.attackDamage() != null).distinct().toList();
     }
 
     public B boss() { return boss; }
@@ -50,6 +62,49 @@ public final class BossFight<B extends BossMob> {
     public Optional<Identifier> lastCompleted() { return Optional.ofNullable(lastCompleted); }
     public Optional<BossAbility<B>> activeAbility() { return cast == null ? Optional.empty() : cast.ability(); }
     public long phaseTicks(long now) { return phase == null ? 0 : Math.max(0, now - phaseStarted); }
+
+    List<BossAbility<B>> attacks() { return attacks; }
+
+    public boolean tuneAttack(Identifier id, Optional<Float> damage, Optional<Integer> interval) {
+        var ability = attacks.stream().filter(attack -> attack.id().equals(id)).findFirst().orElse(null);
+        if (ability == null || damage.filter(amount -> !Float.isFinite(amount) || amount < 0).isPresent()
+            || interval.filter(ticks -> ticks < (ability.periodic() ? 1 : 0)).isPresent()) {
+            return false;
+        }
+        damage = damage.filter(amount -> !amount.equals(ability.attackDamage().amount()));
+        interval = interval.filter(ticks -> ticks != ability.cooldown());
+        if (damage.isEmpty() && interval.isEmpty()) {
+            tuning.remove(id);
+        } else {
+            tuning.put(id, new AttackTuning(damage, interval));
+        }
+        return true;
+    }
+
+    Optional<Float> attackDamage(BossAbility<?> ability) {
+        var definition = ability.attackDamage();
+        if (definition == null) {
+            return Optional.empty();
+        }
+        var override = tuning.getOrDefault(ability.id(), AttackTuning.DEFAULT);
+        return override.damage().or(() -> Optional.ofNullable(definition.amount()));
+    }
+
+    int baseInterval(BossAbility<?> ability) {
+        return tuning.getOrDefault(ability.id(), AttackTuning.DEFAULT).interval().orElse(ability.cooldown());
+    }
+
+    void saveTuning(ValueOutput output) {
+        if (!tuning.isEmpty()) {
+            output.store(ATTACK_TUNING, TUNING_CODEC, tuning);
+        }
+    }
+
+    void loadTuning(ValueInput input) {
+        tuning.clear();
+        input.read(ATTACK_TUNING, TUNING_CODEC).ifPresent(saved ->
+            saved.forEach((id, edit) -> tuneAttack(id, edit.damage(), edit.interval())));
+    }
 
     void tick(ServerLevel level) {
         long now = level.getGameTime();
@@ -104,14 +159,32 @@ public final class BossFight<B extends BossMob> {
             return;
         }
         for (var ability : phase.abilities()) {
-            if (now >= cooldowns.getOrDefault(ability.id(), Long.MIN_VALUE) && ability.canStart(selection)) {
-                cooldowns.put(ability.id(), now + ability.cooldown());
+            if (isReady(ability, now) && ability.canStart(selection)) {
+                lastStarts.put(ability.id(), now);
                 cast = new BossContext<>(this, level, ability, selection.target().orElse(null), now);
                 boss.playAnimation(ability.clip(), now);
                 ability.run(cast, 0);
                 return;
             }
         }
+    }
+
+    private boolean isReady(BossAbility<B> ability, long now) {
+        if (ability.periodic()) {
+            long elapsed = phaseTicks(now);
+            return elapsed > 0 && elapsed % baseInterval(ability) == 0;
+        }
+        var previousStart = lastStarts.get(ability.id());
+        return previousStart == null || now - previousStart >= attackInterval(ability);
+    }
+
+    int attackInterval(BossAbility<?> ability) {
+        int base = baseInterval(ability);
+        if (ability.periodic() || !boss.isAwakened() || base <= ability.duration() + 1) {
+            return base;
+        }
+        // Keep a gap after long casts so that other abilities can still be selected.
+        return Math.max(ability.duration() + 1, Math.round(base * .7F));
     }
 
     public boolean interrupt() {
@@ -130,7 +203,7 @@ public final class BossFight<B extends BossMob> {
         clear(level, Scope.ENCOUNTER);
         phase = null;
         lastCompleted = null;
-        cooldowns.clear();
+        lastStarts.clear();
     }
 
     void onHurt(DamageSource source, float amount) {
@@ -334,6 +407,14 @@ public final class BossFight<B extends BossMob> {
         for (var placement : expiredBlocks) {
             BossArena.get(level).release(level, placement.entry());
         }
+    }
+
+    private record AttackTuning(Optional<Float> damage, Optional<Integer> interval) {
+        private static final AttackTuning DEFAULT = new AttackTuning(Optional.empty(), Optional.empty());
+        private static final Codec<AttackTuning> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+            Codec.FLOAT.optionalFieldOf("damage").forGetter(AttackTuning::damage),
+            Codec.INT.optionalFieldOf("interval").forGetter(AttackTuning::interval)
+        ).apply(instance, AttackTuning::new));
     }
 
     private record Modifier(float factor, long expires, Scope scope) {}

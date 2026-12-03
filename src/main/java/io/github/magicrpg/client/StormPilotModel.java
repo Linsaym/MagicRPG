@@ -21,6 +21,7 @@ final class StormPilotModel extends EntityModel<StormPilotModel.State> {
     enum Bone { BODY, LEFT_FIN, RIGHT_FIN, LENS }
 
     static final class State extends LivingEntityRenderState {
+        boolean awakened;
         Map<Bone, BoneTransform> pose = Map.of();
     }
 

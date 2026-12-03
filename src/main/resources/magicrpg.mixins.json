@@ -2,6 +2,7 @@
   "required": true,
   "package": "io.github.magicrpg.compat.reforged.client.mixin",
   "client": [
+    "ArmorModelsMixin",
     "ResearchBackgroundMixin",
     "ResearchDisplayPageAccessor",
     "ResearchIllustrationMixin",

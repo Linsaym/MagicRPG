@@ -61,9 +61,8 @@ public final class RiftWeaverFight {
 
     private static BossAbility<RiftWeaver> rush() {
         return BossAbility.<RiftWeaver>builder(MagicRpg.id("rift_weaver_rush"), RUSH_END)
-            .priority(40)
-            .requires(context -> context.boss().inArena() && context.target().isPresent()
-                && context.phaseTicks() > 0 && context.phaseTicks() % REPOSITION_INTERVAL == 0)
+            .priority(40).phaseInterval(REPOSITION_INTERVAL).attackDamage(12.5F)
+            .requires(context -> context.boss().inArena() && context.target().isPresent())
             .at(0, context -> {
                 var boss = context.boss();
                 var destination = rushDestination(boss.position(), context.target().orElseThrow().position());
@@ -76,8 +75,12 @@ public final class RiftWeaverFight {
             })
             .during(0, RUSH_END, 1, BossActions.charge(
                 context -> context.recall(RUSH_DESTINATION).orElseThrow(), RUSH_SPEED,
-                (context, target) -> target.hurtServer(context.level(),
-                    context.boss().damageSources().mobAttack(context.boss()), 12.5F)))
+                (context, target) -> {
+                    float damage = context.attackDamage().orElseThrow();
+                    if (damage > 0) {
+                        target.hurtServer(context.level(), context.boss().damageSources().mobAttack(context.boss()), damage);
+                    }
+                }))
             .build();
     }
 
@@ -107,12 +110,13 @@ public final class RiftWeaverFight {
 
     private static boolean finishesBeforeRush(BossContext<RiftWeaver> context, int duration) {
         // The current cast still owns its final tick.
-        return !context.boss().inArena() || context.phaseTicks() % REPOSITION_INTERVAL + duration < REPOSITION_INTERVAL;
+        int interval = context.attackInterval(RUSH);
+        return !context.boss().inArena() || interval <= duration || context.phaseTicks() % interval + duration < interval;
     }
 
     private static BossAbility<RiftWeaver> lash() {
         return BossAbility.<RiftWeaver>builder(MagicRpg.id("rift_weaver_lash"), LASH_END)
-            .priority(10).cooldown(86).animation(LASH_CLIP)
+            .priority(10).cooldown(86).attackDamage(CUT.amount()).animation(LASH_CLIP)
             .requires(context -> finishesBeforeRush(context, LASH_END) && context.target().filter(target -> target.position().subtract(context.boss().position())
                 .horizontalDistanceSqr() <= LASH_REACH * LASH_REACH).isPresent())
             .at(0, context -> {
@@ -131,7 +135,7 @@ public final class RiftWeaverFight {
 
     private static BossAbility<RiftWeaver> splinter() {
         return BossAbility.<RiftWeaver>builder(MagicRpg.id("rift_weaver_splinter"), SPLINTER_END)
-            .priority(20).cooldown(130).animation(SPLINTER_CLIP)
+            .priority(20).cooldown(130).attackDamage(BURST.amount()).animation(SPLINTER_CLIP)
             .requires(context -> finishesBeforeRush(context, SPLINTER_END))
             .at(0, context -> {
                 var boss = context.boss();
@@ -154,6 +158,7 @@ public final class RiftWeaverFight {
     private static BossAbility<RiftWeaver> collapse() {
         return BossAbility.<RiftWeaver>builder(MagicRpg.id("rift_weaver_collapse"), COLLAPSE_END)
             .priority(30).cooldown(230).animation(COLLAPSE_CLIP)
+            .specialAttack(Component.translatable("gui.magicrpg.tuning_wand.collapse_damage"))
             .requires(RiftWeaverFight::canCollapse)
             .at(COLLAPSE_CONTACT, RiftWeaverFight::collapseFloor)
             .at(COLLAPSE_CONTACT, BossAction.all(
@@ -161,6 +166,7 @@ public final class RiftWeaverFight {
                 BossActions.particles(context -> context.recall(FLOOR).orElseThrow().center(),
                     new BlockParticleOption(ParticleTypes.BLOCK, Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState()),
                     64, new Vec3(3.2, .15, 3.2), .17)))
+            .during(COLLAPSE_CONTACT + 1, COLLAPSE_END, 1, RiftWeaverFight::rememberCollapseDamage)
             .at(COLLAPSE_END, BossActions.sound(SoundEvents.DEEPSLATE_PLACE, 2, .65F))
             .build();
     }
@@ -193,5 +199,19 @@ public final class RiftWeaverFight {
 
     private static BossZone.Placed aimed(BossContext<RiftWeaver> context) {
         return context.recall(AIM).orElseThrow();
+    }
+
+    private static void rememberCollapseDamage(BossContext<RiftWeaver> context) {
+        var amount = context.attackDamage();
+        if (amount.isEmpty()) {
+            return;
+        }
+        var patch = context.recall(FLOOR).orElseThrow();
+        for (var player : context.level().players()) {
+            if (RiftVaultArena.isInShaft(player.position()) && context.isHostile(player)
+                && patch.covers(player.getBoundingBox())) {
+                RiftVaultArena.rememberCollapseDamage(player, amount.get());
+            }
+        }
     }
 }

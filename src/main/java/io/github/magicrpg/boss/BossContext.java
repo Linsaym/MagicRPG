@@ -40,6 +40,14 @@ public final class BossContext<B extends BossMob> {
     public Optional<BossAbility<B>> ability() { return Optional.ofNullable(ability); }
     public boolean isCasting() { return fight.isCurrent(this); }
 
+    public Optional<Float> attackDamage() {
+        return ability == null ? Optional.empty() : fight.attackDamage(ability);
+    }
+
+    public int attackInterval(BossAbility<B> attack) {
+        return fight.attackInterval(attack);
+    }
+
     public int elapsed() {
         return ability == null ? 0 : (int) Math.min(ability.duration(), level.getGameTime() - started);
     }

@@ -20,7 +20,7 @@ import thaumcraft.research.ResearchPage;
 import thaumcraft.wand.Wands;
 
 public final class ContainmentJarMagic {
-    private static final String RESEARCH = "MAGICRPG_JAR_OF_CONTAINMENT";
+    static final String RESEARCH = "MAGICRPG_JAR_OF_CONTAINMENT";
     private static final String BOSS_RESEARCH = "MAGICRPG_BOSS_JAR_OF_CONTAINMENT";
 
     private ContainmentJarMagic() {}

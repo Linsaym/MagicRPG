@@ -6,6 +6,8 @@ import io.github.magicrpg.boss.BossRespawns;
 import io.github.magicrpg.entity.RiftWeaver;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
 import java.util.stream.IntStream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -13,6 +15,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.level.ChunkPos;
@@ -24,6 +27,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.EventHooks;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.UseItemOnBlockEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.level.ExplosionEvent;
@@ -46,6 +50,7 @@ public final class RiftVaultArena {
     private static final List<ChunkPos> DECK_CHUNKS = ChunkPos.rangeClosed(
         ChunkPos.containing(CENTER.offset(-RADIUS, 0, -RADIUS)),
         ChunkPos.containing(CENTER.offset(RADIUS, 0, RADIUS))).toList();
+    private static final Map<ServerPlayer, CollapseFall> COLLAPSE_FALLS = new WeakHashMap<>();
 
     private RiftVaultArena() {}
 
@@ -61,6 +66,31 @@ public final class RiftVaultArena {
     public static boolean isInShaft(Vec3 position) {
         return position.y < SURFACE.y - .15 && position.y > IMPACT_Y + 1
             && isDeckTile(BlockPos.containing(position));
+    }
+
+    public static void rememberCollapseDamage(ServerPlayer player, float amount) {
+        COLLAPSE_FALLS.put(player, new CollapseFall(amount, player.level().getGameTime() + 200));
+    }
+
+    public static void clearCollapseFall(ServerPlayer player) {
+        COLLAPSE_FALLS.remove(player);
+    }
+
+    @SubscribeEvent
+    static void applyCollapseDamage(LivingIncomingDamageEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || !event.getSource().is(DamageTypes.FALL)) {
+            return;
+        }
+        var fall = COLLAPSE_FALLS.remove(player);
+        if (fall == null || player.level().getGameTime() >= fall.expires() || !isInVault(player.level())
+            || player.getY() >= SURFACE.y || !isDeckTile(player.blockPosition())) {
+            return;
+        }
+        if (fall.amount() == 0) {
+            event.setCanceled(true);
+        } else {
+            event.setAmount(fall.amount());
+        }
     }
 
     private static boolean isDeckTile(BlockPos pos) {
@@ -206,4 +236,6 @@ public final class RiftVaultArena {
             return true;
         }
     }
+
+    private record CollapseFall(float amount, long expires) {}
 }

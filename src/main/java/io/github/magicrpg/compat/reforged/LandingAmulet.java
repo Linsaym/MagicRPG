@@ -3,6 +3,7 @@ package io.github.magicrpg.compat.reforged;
 import io.github.magicrpg.MagicRpg;
 import io.github.magicrpg.boss.BossDrop;
 import io.github.magicrpg.item.AmberBinding;
+import io.github.magicrpg.world.RiftVaultArena;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -59,6 +60,7 @@ public final class LandingAmulet extends Item implements Bauble {
             player.stopFallFlying();
         }
         BossDrop.complete(player);
+        RiftVaultArena.clearCollapseFall(player);
         player.connection.teleport(new PositionMoveRotation(destination, Vec3.ZERO, 0, 0), Relative.ROTATION);
         player.resetFallDistance();
         player.setOnGround(true);

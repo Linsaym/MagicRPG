@@ -23,6 +23,7 @@ final class PaladinModel extends EntityModel<PaladinModel.State> {
     enum Bone { HIPS, CHEST, HELM, BLADE, CAPE, HEM, CORE, LEFT_BOOT, RIGHT_BOOT }
 
     static final class State extends LivingEntityRenderState {
+        boolean awakened;
         Map<Bone, BoneTransform> pose = Map.of();
         float walkWeight;
         float glow;

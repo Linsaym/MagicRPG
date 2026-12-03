@@ -51,11 +51,13 @@ public final class MeridianKeeperFight {
     private static final double STRIKE_HEIGHT = 2.4;
     private static final double RAM_REACH = 5.8;
     private static final BossZone RAM_ARC = new BossZone.Cone(RAM_REACH, 56);
+    private static final BossZone AWAKENED_RAM_ARC = new BossZone.Cone(8.7, 56);
     private static final DustParticleOptions LAST_HOUR_DUST = new DustParticleOptions(0xed324e, 1.4F);
     private static final String LAST_HOUR_MESSAGE = "entity.magicrpg.meridian_keeper.last_hour.";
     private static final Identifier CORE_EXPOSURE = MagicRpg.id("meridian_keeper_core_exposure");
     private static final BossContext.Key<BossZone.Placed> AIMED_ZONE = new BossContext.Key<>(BossZone.Placed.class);
     private static final BossContext.Key<ServerPlayer> CHARGE_TARGET = new BossContext.Key<>(ServerPlayer.class);
+    private static final BossContext.Key<Boolean> CHARGE_RESOLVED = new BossContext.Key<>(Boolean.class);
     private static final BossActions.Damage<MeridianKeeper> RAM_HIT = new BossActions.Damage<>(
         boss -> boss.damageSources().mobAttack(boss), 20, .65, true);
     private static final BossActions.Damage<MeridianKeeper> LIGHT_HIT = new BossActions.Damage<>(
@@ -65,23 +67,27 @@ public final class MeridianKeeperFight {
     private static final BossAbility<MeridianKeeper> ECLIPSE = eclipse();
     private static final BossAbility<MeridianKeeper> LAST_HOUR = lastHour();
     private static final BossAbility<MeridianKeeper> OPEN_CORE = openCore();
+    private static final BossAbility<MeridianKeeper> ORBIT = orbit();
 
     static final BossEncounter<MeridianKeeper> ENCOUNTER = new BossEncounter<>(
         context -> context.target().isPresent() || context.boss().isCasting(LAST_HOUR), MeridianKeeper::isParticipant,
         List.of(new BossEncounter.Phase<>(MagicRpg.id("meridian_keeper_eclipse"),
                 context -> context.boss().getHealth() <= context.boss().getMaxHealth() * .5F,
-                List.of(OPEN_CORE, ECLIPSE, LAST_HOUR, RAM, MERIDIAN)),
-            new BossEncounter.Phase<>(MagicRpg.id("meridian_keeper_day"), List.of(RAM, MERIDIAN))));
+                List.of(OPEN_CORE, ORBIT, ECLIPSE, LAST_HOUR, RAM, MERIDIAN)),
+            new BossEncounter.Phase<>(MagicRpg.id("meridian_keeper_day"), List.of(ORBIT, RAM, MERIDIAN))));
 
     private MeridianKeeperFight() {}
 
     private static BossAbility<MeridianKeeper> ram() {
         return BossAbility.<MeridianKeeper>builder(MagicRpg.id("meridian_keeper_ram"), RAM_DURATION)
-            .priority(20).cooldown(88).animation(RAM_CLIP)
-            .requires(context -> context.target().filter(target -> context.boss().distanceToSqr(target)
-                <= RAM_REACH * RAM_REACH).isPresent())
+            .priority(20).cooldown(88).attackDamage(RAM_HIT.amount()).animation(RAM_CLIP)
+            .requires(context -> {
+                double reach = ramZone(context.boss()).reach();
+                return context.target().filter(target ->
+                    context.boss().distanceToSqr(target) <= reach * reach).isPresent();
+            })
             .at(0, BossActions.sound(SoundEvents.IRON_GOLEM_ATTACK, 1, .55F))
-            .at(RAM_LOCK, context -> lockAim(context, keeper -> RAM_ARC))
+            .at(RAM_LOCK, context -> lockAim(context, MeridianKeeperFight::ramZone))
             .during(RAM_LOCK, RAM_CONTACT - 1, 3, BossActions.warning(
                 MeridianKeeperFight::aimedZone, ParticleTypes.WAX_ON, 40))
             .at(RAM_CONTACT, BossActions.warning(MeridianKeeperFight::aimedZone, ParticleTypes.LAVA, 48))
@@ -90,9 +96,38 @@ public final class MeridianKeeperFight {
             .build();
     }
 
+    private static BossZone ramZone(MeridianKeeper keeper) {
+        return keeper.isAwakened() ? AWAKENED_RAM_ARC : RAM_ARC;
+    }
+
+    private static BossAbility<MeridianKeeper> orbit() {
+        Function<BossContext<MeridianKeeper>, BossZone.Placed> outer = c -> {
+            var boss = c.boss();
+            return new BossZone.Ring(7, boss.arenaRadius()).at(boss.arenaCenter(), 0, MeridianKeeper.ARENA_HEIGHT);
+        };
+        var inner = new BossZone.Circle(7);
+        Function<BossContext<MeridianKeeper>, BossZone.Placed> core = c ->
+            inner.at(c.boss().arenaCenter(), 0, MeridianKeeper.ARENA_HEIGHT);
+        return BossAbility.<MeridianKeeper>builder(MagicRpg.id("meridian_keeper_solar_orbit"), ECLIPSE_DURATION)
+            .animation(ECLIPSE_CLIP).priority(35).cooldown(222).attackDamage(LIGHT_HIT.amount())
+            .requires(c -> c.boss().isAwakened())
+            .at(0, BossActions.sound(SoundEvents.BELL_BLOCK, 1.5F, .9F))
+            .during(0, ECLIPSE_FIRST - 1, 4, BossActions.warning(outer, ParticleTypes.WAX_ON, 88))
+            .at(ECLIPSE_FIRST, BossAction.all(
+                BossActions.warning(outer, ParticleTypes.FLAME, 88),
+                BossActions.sound(SoundEvents.ANVIL_LAND, 1.1F, .82F),
+                BossActions.hit(outer, LIGHT_HIT)))
+            .during(ECLIPSE_FIRST + 1, ECLIPSE_SECOND - 1, 4, BossActions.warning(core, ParticleTypes.FLAME, 68))
+            .at(ECLIPSE_SECOND, BossAction.all(
+                BossActions.warning(core, ParticleTypes.END_ROD, 76),
+                BossActions.sound(SoundEvents.GUARDIAN_ATTACK, 1.5F, 1.15F),
+                BossActions.hit(core, LIGHT_HIT)))
+            .build();
+    }
+
     private static BossAbility<MeridianKeeper> meridian() {
         return BossAbility.<MeridianKeeper>builder(MagicRpg.id("meridian_keeper_noon"), LINE_DURATION)
-            .priority(10).cooldown(110).animation(LINE_CLIP)
+            .priority(10).cooldown(110).attackDamage(LIGHT_HIT.amount()).animation(LINE_CLIP)
             .at(0, BossActions.sound(SoundEvents.AMETHYST_BLOCK_CHIME, 1.3F, .55F))
             .at(LINE_LOCK, context -> lockAim(context, keeper -> new BossZone.Line(Math.clamp(
                 distanceToRim(keeper, Vec3.directionFromRotation(0, keeper.getYRot()), keeper.arenaRadius()),
@@ -107,7 +142,7 @@ public final class MeridianKeeperFight {
 
     private static BossAbility<MeridianKeeper> eclipse() {
         return BossAbility.<MeridianKeeper>builder(MagicRpg.id("meridian_keeper_cross"), ECLIPSE_DURATION)
-            .priority(30).cooldown(200).animation(ECLIPSE_CLIP)
+            .priority(30).cooldown(200).attackDamage(LIGHT_HIT.amount()).animation(ECLIPSE_CLIP)
             .at(0, BossActions.sound(SoundEvents.CONDUIT_ACTIVATE, 1.2F, .6F))
             .during(0, ECLIPSE_FIRST - 1, 4, eclipseSectors(22.5F, ParticleTypes.FLAME, false))
             .at(ECLIPSE_FIRST, BossActions.sound(SoundEvents.ANVIL_LAND, .9F, .9F))
@@ -125,6 +160,7 @@ public final class MeridianKeeperFight {
     private static BossAbility<MeridianKeeper> lastHour() {
         return BossAbility.<MeridianKeeper>builder(MagicRpg.id("meridian_keeper_last_hour"), LAST_HOUR_DURATION)
             .priority(25).cooldown(360).animation(LAST_HOUR_CLIP)
+            .specialAttack(Component.translatable("gui.magicrpg.tuning_wand.last_hour_damage"))
             .requires(context -> context.target().isPresent() && !AmberBinding.isBound(context.boss()))
             .at(0, context -> context.remember(CHARGE_TARGET, (ServerPlayer) context.target().orElseThrow()))
             .during(0, LAST_HOUR_CONTACT, 1, BossAction.when(context -> AmberBinding.isBound(context.boss()), context -> {
@@ -191,7 +227,7 @@ public final class MeridianKeeperFight {
 
     private static void chaseChargeTarget(BossContext<MeridianKeeper> context) {
         var target = context.recall(CHARGE_TARGET).orElseThrow();
-        if (!canChase(context, target)) {
+        if (context.recall(CHARGE_RESOLVED).isPresent() || !canChase(context, target)) {
             return;
         }
         var keeper = context.boss();
@@ -211,8 +247,14 @@ public final class MeridianKeeperFight {
         }
         // Resolve the locked hit even if elevation, the rim or an obstacle prevents physical contact.
         if (keeper.getBoundingBox().intersects(target.getBoundingBox()) || context.elapsed() == LAST_HOUR_FLIGHT_END) {
+            context.remember(CHARGE_RESOLVED, true);
             breakRaisedShield(target);
-            target.kill(context.level());
+            var damage = context.attackDamage();
+            if (damage.isEmpty()) {
+                target.kill(context.level());
+            } else if (damage.get() > 0) {
+                target.hurtServer(context.level(), keeper.damageSources().mobAttack(keeper), damage.get());
+            }
         }
     }
 

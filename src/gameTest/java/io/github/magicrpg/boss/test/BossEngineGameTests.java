@@ -7,6 +7,7 @@ import io.github.magicrpg.StormReefs;
 import io.github.magicrpg.boss.BossAbility;
 import io.github.magicrpg.boss.BossAction;
 import io.github.magicrpg.boss.BossActions;
+import io.github.magicrpg.boss.BossArena;
 import io.github.magicrpg.boss.BossContext.Scope;
 import io.github.magicrpg.boss.BossDrop;
 import io.github.magicrpg.boss.BossEncounter;
@@ -29,6 +30,7 @@ import io.github.magicrpg.item.AmberBinding;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
@@ -41,10 +43,12 @@ import net.minecraft.gametest.framework.TestData;
 import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
@@ -56,6 +60,9 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.IEventBus;
@@ -79,6 +86,7 @@ public final class BossEngineGameTests {
     private static final Map<String, Consumer<GameTestHelper>> TESTS = Map.ofEntries(
         Map.entry("geometry_and_animation", BossEngineGameTests::geometryAndAnimation),
         Map.entry("scheduling_and_combos", BossEngineGameTests::schedulingAndCombos),
+        Map.entry("attack_tuning", BossEngineGameTests::attackTuning),
         Map.entry("phase_and_cleanup", BossEngineGameTests::phaseAndCleanup),
         Map.entry("movement_and_wave", BossEngineGameTests::movementAndWave),
         Map.entry("charge_through_targets", BossEngineGameTests::chargeThroughTargets),
@@ -92,6 +100,7 @@ public final class BossEngineGameTests {
         Map.entry("meridian_keeper_last_hour", BossEngineGameTests::meridianKeeperLastHour),
         Map.entry("meridian_keeper_last_hour_interrupt", BossEngineGameTests::meridianKeeperLastHourInterrupt),
         Map.entry("boss_respawn", BossEngineGameTests::bossRespawn),
+        Map.entry("boss_awakening", BossEngineGameTests::bossAwakening),
         Map.entry("boss_recovery", BossEngineGameTests::bossRecovery),
         Map.entry("boss_grounding", BossEngineGameTests::bossGrounding),
         Map.entry("boss_vulnerability", BossEngineGameTests::bossVulnerability)
@@ -181,6 +190,42 @@ public final class BossEngineGameTests {
         test.runAfterDelay(10, () -> {
             test.assertValueEqual(trace, List.of("prepare", "hit", "sound", "recover", "combo0", "combo2",
                 "fallback"), "Priority, ordering, cooldown and combo sequence");
+            test.succeed();
+        });
+    }
+
+    private static void attackTuning(GameTestHelper test) {
+        var starts = new ArrayList<Long>();
+        var phaseStarts = new ArrayList<Long>();
+        var strike = BossAbility.<DummyBoss>builder(id("tuned_strike"), 2).cooldown(60).attackDamage(4)
+            .at(0, context -> starts.add(context.level().getGameTime()))
+            .at(0, BossActions.hit(context -> new BossZone.Circle(4).at(context.boss().position(), 0, 2),
+                new BossActions.Damage<>(boss -> boss.damageSources().mobAttack(boss), 4, 0, false)))
+            .build();
+        var rush = BossAbility.<DummyBoss>builder(id("tuned_rush"), 1).phaseInterval(25).attackDamage(3).priority(10)
+            .at(0, context -> phaseStarts.add(context.phaseTicks())).build();
+        var boss = spawn(test, encounter(new BossEncounter.Phase<>(id("opening"), List.of(strike, rush))));
+        var victim = test.spawn(EntityTypes.PIG, new Vec3(4.5, 1, 2.5));
+        victim.setNoAi(true);
+        float fullHealth = victim.getHealth();
+        test.assertTrue(boss.fight.tuneAttack(strike.id(), Optional.of(2F), Optional.of(12)), "Tune the strike");
+        test.assertTrue(boss.fight.tuneAttack(rush.id(), Optional.empty(), Optional.of(5)), "Tune the phase interval");
+        test.assertTrue(!boss.fight.tuneAttack(rush.id(), Optional.empty(), Optional.of(0)), "Reject a zero phase interval");
+
+        var registries = test.getLevel().registryAccess();
+        var output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, registries);
+        boss.saveWithoutId(output);
+        boss.fight.tuneAttack(strike.id(), Optional.empty(), Optional.empty());
+        boss.fight.tuneAttack(rush.id(), Optional.empty(), Optional.empty());
+        boss.load(TagValueInput.create(ProblemReporter.DISCARDING, registries, output.buildResult()));
+
+        test.runAfterDelay(3, () -> test.assertValueEqual(fullHealth - victim.getHealth(), 2F,
+            "The restored damage applies to a hit"));
+        test.runAfterDelay(16, () -> {
+            test.assertValueEqual(starts.size(), 2, "The restored cooldown permits a second cast");
+            test.assertValueEqual(starts.get(1) - starts.getFirst(), 12L, "Cooldown starts at the first cast");
+            test.assertTrue(phaseStarts.size() >= 2, "The restored interval permits two periodic casts");
+            test.assertValueEqual(phaseStarts.subList(0, 2), List.of(5L, 10L), "The restored period uses phase ticks");
             test.succeed();
         });
     }
@@ -593,6 +638,82 @@ public final class BossEngineGameTests {
             test.assertBlockPresent(Blocks.OBSIDIAN, local.east());
             replacement.discard();
             test.succeed();
+        });
+    }
+
+    private static void bossAwakening(GameTestHelper test) {
+        var level = test.getLevel();
+        var local = new BlockPos(4, 1, 4);
+        var center = test.absolutePos(local);
+        var boss = DUMMY.get().create(level, EntitySpawnReason.EVENT);
+        if (boss == null) {
+            throw new IllegalStateException("Could not create the ritual boss");
+        }
+        float width = boss.getBbWidth();
+        boss.setHealth(1);
+        boss.awaken();
+        boss.awaken();
+        boss.setPos(Vec3.atBottomCenterOf(center));
+        test.assertTrue(boss.isAwakened(), "The ritual marks the boss as awakened");
+        test.assertValueEqual(boss.getBbWidth(), width * 2, "The awakened collision box is twice as wide");
+        test.assertValueEqual(boss.getHealth(), boss.getMaxHealth(), "The ritual restores health");
+
+        var starts = new ArrayList<Long>();
+        var strike = BossAbility.<DummyBoss>builder(id("awakened_strike"), 4).cooldown(30)
+            .at(0, context -> starts.add(level.getGameTime())).build();
+        boss.fight = new BossFight<>(boss, encounter(new BossEncounter.Phase<>(id("awakened"), List.of(strike))));
+        var tile = local.east().below();
+        test.setBlock(local.below(), Blocks.STONE);
+        test.setBlock(tile, Blocks.CAVE_AIR);
+        var floor = Map.of(center.below(), Blocks.REINFORCED_DEEPSLATE.defaultBlockState(),
+            test.absolutePos(tile), Blocks.REINFORCED_DEEPSLATE.defaultBlockState());
+        var obstacle = local.east().above(2);
+        var chest = local.east();
+        var outside = local.south(2).above(2);
+        test.setBlock(obstacle, Blocks.OBSIDIAN);
+        test.setBlock(chest, Blocks.CHEST);
+        test.getBlockEntity(chest, ChestBlockEntity.class).setItem(0, new ItemStack(Items.DIAMOND));
+        test.setBlock(outside, Blocks.OBSIDIAN);
+        var protectedBlock = test.absolutePos(obstacle);
+        test.assertTrue(!BossArena.spawnRitual(level, boss, center, 2, floor, pos -> !pos.equals(protectedBlock)),
+            "The ritual checks permission to clear each obstructed cell");
+        test.assertBlockPresent(Blocks.CAVE_AIR, tile);
+        test.assertBlockPresent(Blocks.STONE, local.below());
+        test.assertBlockPresent(Blocks.OBSIDIAN, obstacle);
+        test.assertContainerContainsSingle(chest, Items.DIAMOND);
+        var activator = addPlayer(test, "ritual_activator", boss.position().add(-0.9, 0, 0), GameType.SURVIVAL);
+        try {
+            test.assertTrue(activator.getBoundingBox().intersects(boss.getBoundingBox()),
+                "The player stands within the awakened boss's hitbox");
+            test.assertTrue(!BossArena.spawnRitual(level, boss, center, 2, floor, pos -> true),
+                "The ritual checks for other living entities in the boss's hitbox");
+            test.assertTrue(BossArena.spawnRitual(level, boss, center, 2, floor, pos -> true, activator),
+                "The ritual can clear its space and spawn while the player stands beside the jar");
+        } finally {
+            level.removePlayerImmediately(activator, Entity.RemovalReason.DISCARDED);
+        }
+        test.assertBlockPresent(Blocks.REINFORCED_DEEPSLATE, tile);
+        test.assertBlockPresent(Blocks.REINFORCED_DEEPSLATE, local.below());
+        test.assertBlockPresent(Blocks.AIR, obstacle);
+        test.assertBlockPresent(Blocks.AIR, chest);
+        test.assertBlockPresent(Blocks.OBSIDIAN, outside);
+        test.assertItemEntityNotPresent(Items.DIAMOND);
+
+        var victim = test.spawn(EntityTypes.PIG, new Vec3(8.5, 1, 4.5));
+        float health = victim.getHealth();
+        victim.hurtServer(level, level.damageSources().mobAttack(boss), 4);
+        test.assertValueEqual(health - victim.getHealth(), 6F, "The awakened boss deals fifty percent more damage");
+        test.runAfterDelay(25, () -> {
+            test.assertValueEqual(starts.size(), 2, "The awakened boss starts its second attack sooner");
+            test.assertValueEqual(starts.get(1) - starts.getFirst(), 21L, "Awakened cooldown is seventy percent");
+            boss.discard();
+            test.runAfterDelay(6, () -> {
+                test.assertBlockPresent(Blocks.CAVE_AIR, tile);
+                test.assertBlockPresent(Blocks.STONE, local.below());
+                test.assertBlockPresent(Blocks.OBSIDIAN, obstacle);
+                test.assertContainerContainsSingle(chest, Items.DIAMOND);
+                test.succeed();
+            });
         });
     }
 

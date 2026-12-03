@@ -64,5 +64,6 @@ public final class ContainmentJars {
         NeoForge.EVENT_BUS.addListener(ContainmentJarItem::capture);
         NeoForge.EVENT_BUS.addListener(ContainmentJarMagic::useWand);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, ContainmentJarBlock::onAttack);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, ContainmentJarBlock::onBreak);
     }
 }

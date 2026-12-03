@@ -9,6 +9,7 @@ import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -18,6 +19,7 @@ import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -27,6 +29,8 @@ import org.jspecify.annotations.Nullable;
 public abstract class BossMob extends PathfinderMob {
     private static final EntityDataAccessor<Long> ANIMATION = SynchedEntityData.defineId(
         BossMob.class, EntityDataSerializers.LONG);
+    private static final EntityDataAccessor<Boolean> AWAKENED = SynchedEntityData.defineId(
+        BossMob.class, EntityDataSerializers.BOOLEAN);
     private static final String RESPAWN_POINT = "BossRespawnPoint";
     private static final String RETREAT_STARTED = "BossRetreatStarted";
     private static final String FIGHTERS = "BossFighters";
@@ -44,6 +48,29 @@ public abstract class BossMob extends PathfinderMob {
     }
 
     protected abstract BossFight<?> bossFight();
+
+    public final boolean isAwakened() {
+        return entityData.get(AWAKENED);
+    }
+
+    /** Prepares a restored boss for a ritual spawn and retains its original respawn point. */
+    public final void awaken() {
+        if (isAwakened()) {
+            return;
+        }
+        entityData.set(AWAKENED, true);
+        getAttribute(Attributes.SCALE).setBaseValue(2);
+        refreshDimensions();
+        clearHealthRecovery();
+        setHealth(getMaxHealth());
+    }
+
+    @Override
+    protected Component getTypeName() {
+        return isAwakened()
+            ? Component.translatable(getType().getDescriptionId() + ".awakened")
+            : super.getTypeName();
+    }
 
     protected int respawnDelayTicks() {
         return 10 * 60 * 20;
@@ -76,6 +103,10 @@ public abstract class BossMob extends PathfinderMob {
     @Override
     protected void addAdditionalSaveData(ValueOutput output) {
         super.addAdditionalSaveData(output);
+        bossFight().saveTuning(output);
+        if (isAwakened()) {
+            output.putBoolean("BossAwakened", true);
+        }
         output.storeNullable(RESPAWN_POINT, Point.CODEC, respawnPoint);
         if (retreatStarted != NO_RETREAT) {
             output.putLong(RETREAT_STARTED, retreatStarted);
@@ -88,6 +119,8 @@ public abstract class BossMob extends PathfinderMob {
     @Override
     protected void readAdditionalSaveData(ValueInput input) {
         super.readAdditionalSaveData(input);
+        bossFight().loadTuning(input);
+        entityData.set(AWAKENED, input.getBooleanOr("BossAwakened", false));
         respawnPoint = input.read(RESPAWN_POINT, Point.CODEC).orElse(null);
         retreatStarted = input.getLongOr(RETREAT_STARTED, NO_RETREAT);
         fighters.clear();
@@ -98,6 +131,7 @@ public abstract class BossMob extends PathfinderMob {
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(ANIMATION, 0L);
+        builder.define(AWAKENED, false);
     }
 
     public final AnimationCue animationCue() {
@@ -191,12 +225,19 @@ public abstract class BossMob extends PathfinderMob {
         if (!wasDead && dead && respawnPoint != null && level() instanceof ServerLevel level) {
             BossRespawns.schedule(level, this, respawnPoint, respawnDelayTicks());
         }
+        if (!wasDead && dead && isAwakened() && level() instanceof ServerLevel level) {
+            BossArena.get(level).endRitual(getUUID(), level.getGameTime() + 20 * 20);
+        }
         endFight();
     }
 
     @Override
     public void onRemoval(RemovalReason reason) {
         super.onRemoval(reason);
+        if (isAwakened() && (reason == RemovalReason.DISCARDED || reason == RemovalReason.CHANGED_DIMENSION)
+            && level() instanceof ServerLevel level) {
+            BossArena.get(level).endRitual(getUUID(), level.getGameTime());
+        }
         endFight();
     }
 

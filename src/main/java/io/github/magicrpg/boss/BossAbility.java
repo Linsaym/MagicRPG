@@ -4,13 +4,17 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Predicate;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.damagesource.DamageSource;
+import org.jspecify.annotations.Nullable;
 
 public final class BossAbility<B extends BossMob> {
     private final Identifier id;
     private final int duration;
     private final int cooldown;
+    private final boolean periodic;
+    private final @Nullable AttackDamage attackDamage;
     private final int priority;
     private final int clip;
     private final Predicate<BossContext<B>> condition;
@@ -21,6 +25,8 @@ public final class BossAbility<B extends BossMob> {
         id = builder.id;
         duration = builder.duration;
         cooldown = builder.cooldown;
+        periodic = builder.periodic;
+        attackDamage = builder.attackDamage;
         priority = builder.priority;
         clip = builder.clip;
         condition = builder.condition;
@@ -37,6 +43,9 @@ public final class BossAbility<B extends BossMob> {
     public int cooldown() { return cooldown; }
     public int priority() { return priority; }
     public int clip() { return clip; }
+
+    boolean periodic() { return periodic; }
+    @Nullable AttackDamage attackDamage() { return attackDamage; }
 
     boolean canStart(BossContext<B> context) {
         return condition.test(context);
@@ -64,11 +73,15 @@ public final class BossAbility<B extends BossMob> {
 
     private record Step<B extends BossMob>(int first, int last, int interval, BossAction<B> action) {}
 
+    record AttackDamage(@Nullable Float amount, @Nullable Component hint) {}
+
     public static final class Builder<B extends BossMob> {
         private final Identifier id;
         private final int duration;
         private final List<Step<B>> steps = new ArrayList<>();
         private int cooldown;
+        private boolean periodic;
+        private @Nullable AttackDamage attackDamage;
         private int priority;
         private int clip;
         private Predicate<BossContext<B>> condition = context -> true;
@@ -87,6 +100,33 @@ public final class BossAbility<B extends BossMob> {
                 throw new IllegalArgumentException("Cooldown cannot be negative");
             }
             cooldown = ticks;
+            periodic = false;
+            return this;
+        }
+
+        public Builder<B> phaseInterval(int ticks) {
+            if (ticks < 1) {
+                throw new IllegalArgumentException("Phase interval must be positive");
+            }
+            cooldown = ticks;
+            periodic = true;
+            return this;
+        }
+
+        public Builder<B> attackDamage(float amount) {
+            return attackDamage(amount, null);
+        }
+
+        public Builder<B> attackDamage(float amount, @Nullable Component hint) {
+            if (!Float.isFinite(amount) || amount < 0) {
+                throw new IllegalArgumentException("Attack damage must be finite and nonnegative");
+            }
+            attackDamage = new AttackDamage(amount, hint);
+            return this;
+        }
+
+        public Builder<B> specialAttack(Component hint) {
+            attackDamage = new AttackDamage(null, Objects.requireNonNull(hint));
             return this;
         }
 

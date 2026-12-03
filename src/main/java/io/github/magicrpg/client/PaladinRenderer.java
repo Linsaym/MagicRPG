@@ -19,7 +19,10 @@ import net.minecraft.util.Mth;
 
 final class PaladinRenderer extends MobRenderer<MeadowPaladin, PaladinModel.State, PaladinModel> {
     private static final Identifier TEXTURE = MagicRpg.id("textures/entity/meadow_paladin.png");
+    private static final Identifier AWAKENED_TEXTURE = MagicRpg.id("textures/entity/meadow_paladin_awakened.png");
     private static final RenderType RUNES = RenderTypes.eyes(MagicRpg.id("textures/entity/meadow_paladin_glow.png"));
+    private static final RenderType AWAKENED_RUNES =
+        RenderTypes.eyes(MagicRpg.id("textures/entity/meadow_paladin_awakened_glow.png"));
     private final WeakHashMap<MeadowPaladin, AnimationPlayer<PaladinModel.Bone>> players = new WeakHashMap<>();
 
     PaladinRenderer(EntityRendererProvider.Context context) {
@@ -28,8 +31,8 @@ final class PaladinRenderer extends MobRenderer<MeadowPaladin, PaladinModel.Stat
             @Override
             public void submit(PoseStack pose, SubmitNodeCollector collector, int light,
                                PaladinModel.State state, float yaw, float pitch) {
-                collector.order(1).submitModel(getParentModel(), state, pose, RUNES, light, OverlayTexture.NO_OVERLAY,
-                    ARGB.gray(state.glow), null, state.outlineColor);
+                collector.order(1).submitModel(getParentModel(), state, pose, state.awakened ? AWAKENED_RUNES : RUNES,
+                    light, OverlayTexture.NO_OVERLAY, ARGB.gray(state.glow), null, state.outlineColor);
             }
         });
     }
@@ -42,6 +45,7 @@ final class PaladinRenderer extends MobRenderer<MeadowPaladin, PaladinModel.Stat
     @Override
     public void extractRenderState(MeadowPaladin entity, PaladinModel.State state, float partialTick) {
         super.extractRenderState(entity, state, partialTick);
+        state.awakened = entity.isAwakened();
         var cue = entity.animationCue();
         boolean planted = cue.clip() == 0 && entity.hasPlantedSword() && entity.isAlive();
         var poseCue = planted ? PaladinAnimations.PLANTED_SWORD : cue;
@@ -63,6 +67,6 @@ final class PaladinRenderer extends MobRenderer<MeadowPaladin, PaladinModel.Stat
 
     @Override
     public Identifier getTextureLocation(PaladinModel.State state) {
-        return TEXTURE;
+        return state.awakened ? AWAKENED_TEXTURE : TEXTURE;
     }
 }

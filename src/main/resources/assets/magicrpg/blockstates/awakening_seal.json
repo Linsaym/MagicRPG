@@ -1,0 +1,31 @@
+{
+  "variants": {
+    "tile=0": {
+      "model": "magicrpg:block/awakening_seal_0"
+    },
+    "tile=1": {
+      "model": "magicrpg:block/awakening_seal_1"
+    },
+    "tile=2": {
+      "model": "magicrpg:block/awakening_seal_2"
+    },
+    "tile=3": {
+      "model": "magicrpg:block/awakening_seal_3"
+    },
+    "tile=4": {
+      "model": "magicrpg:block/awakening_seal_4"
+    },
+    "tile=5": {
+      "model": "magicrpg:block/awakening_seal_5"
+    },
+    "tile=6": {
+      "model": "magicrpg:block/awakening_seal_6"
+    },
+    "tile=7": {
+      "model": "magicrpg:block/awakening_seal_7"
+    },
+    "tile=8": {
+      "model": "magicrpg:block/awakening_seal_8"
+    }
+  }
+}

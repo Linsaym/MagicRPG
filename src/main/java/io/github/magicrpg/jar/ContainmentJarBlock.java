@@ -20,6 +20,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 import org.jspecify.annotations.Nullable;
 
 public final class ContainmentJarBlock extends BaseEntityBlock {
@@ -84,6 +85,18 @@ public final class ContainmentJarBlock extends BaseEntityBlock {
             && event.getLevel() instanceof ServerLevel level && level.mayInteract(player, pos)
             && level.getBlockEntity(pos) instanceof ContainmentJarEntity jar) {
             jar.reactToHit(level);
+        }
+    }
+
+    public static void onBreak(BreakBlockEvent event) {
+        var pos = event.getPos();
+        var player = event.getPlayer();
+        if (event.getLevel() instanceof ServerLevel level
+            && event.getState().getBlock() instanceof ContainmentJarBlock block && block.size() == JarSize.BOSS
+            && !player.isSpectator() && level.mayInteract(player, pos)
+            && level.getBlockEntity(pos) instanceof ContainmentJarEntity jar
+            && jar.tryAwakeningOnBreak(level, player)) {
+            event.setCanceled(true);
         }
     }
 }

@@ -1,7 +1,9 @@
 package io.github.magicrpg;
 
+import io.github.magicrpg.boss.BossTuningWand;
 import io.github.magicrpg.boss.GroundedEffect;
 import io.github.magicrpg.compat.reforged.LandingAmulet;
+import io.github.magicrpg.compat.reforged.FortressArmorMagic;
 import io.github.magicrpg.compat.reforged.ReforgedIntegration;
 import io.github.magicrpg.compat.reforged.ReforgedSpawnBalance;
 import io.github.magicrpg.compat.tinkerer.CursedSpiritBladeBlock;
@@ -25,6 +27,7 @@ import io.github.magicrpg.world.IslandExport;
 import io.github.magicrpg.world.LinkedPortalBlock;
 import io.github.magicrpg.world.MeadowPennantBlock;
 import io.github.magicrpg.world.PortalRoute;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -81,6 +84,8 @@ public final class MagicRpg {
 
     public static final DeferredItem<SummoningSeal> SEAL = ITEMS.registerItem("ash_hound_seal", SummoningSeal::new);
     public static final DeferredItem<CharredFang> FANG = ITEMS.registerItem("charred_fang", CharredFang::new);
+    public static final DeferredItem<BossTuningWand> TUNING_WAND = ITEMS.registerItem("tuning_wand", BossTuningWand::new,
+        properties -> properties.stacksTo(1).component(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true));
     public static final DeferredItem<Item> CHALK_HEART = ITEMS.registerSimpleItem("chalk_heart");
     public static final DeferredItem<Item> ECHO_RIVET = ITEMS.registerSimpleItem("echo_rivet");
     public static final DeferredItem<Item> OATH_CORE = ITEMS.registerSimpleItem("oath_core",
@@ -102,6 +107,12 @@ public final class MagicRpg {
     public static final DeferredItem<Item> LILAC_CHESTPLATE = lilacArmor("lilac_chestplate", ArmorType.CHESTPLATE);
     public static final DeferredItem<Item> LILAC_LEGGINGS = lilacArmor("lilac_leggings", ArmorType.LEGGINGS);
     public static final DeferredItem<Item> LILAC_BOOTS = lilacArmor("lilac_boots", ArmorType.BOOTS);
+    public static final DeferredItem<Item> REINFORCED_FORTRESS_HELMET =
+        reinforcedFortressArmor("reinforced_fortress_helmet", ArmorType.HELMET);
+    public static final DeferredItem<Item> REINFORCED_FORTRESS_CHESTPLATE =
+        reinforcedFortressArmor("reinforced_fortress_chestplate", ArmorType.CHESTPLATE);
+    public static final DeferredItem<Item> REINFORCED_FORTRESS_LEGGINGS =
+        reinforcedFortressArmor("reinforced_fortress_leggings", ArmorType.LEGGINGS);
     public static final DeferredItem<ArmorPouch> ARMOR_POUCH = ITEMS.registerItem("armor_pouch", ArmorPouch::new,
         properties -> properties.stacksTo(1).rarity(Rarity.UNCOMMON));
     public static final DeferredHolder<MenuType<?>, MenuType<ArmorPouchMenu>> ARMOR_POUCH_MENU = MENUS.register(
@@ -151,7 +162,11 @@ public final class MagicRpg {
             .title(Component.translatable("itemGroup.magicrpg"))
             .icon(SEAL::toStack)
             .displayItems((parameters, output) -> {
-                ITEMS.getEntries().forEach(item -> output.accept(item.get()));
+                for (var item : ITEMS.getEntries()) {
+                    if (item != TUNING_WAND || parameters.hasPermissions()) {
+                        output.accept(item.get());
+                    }
+                }
                 Goldenwood.addCreativeItems(output);
             })
             .build());
@@ -200,6 +215,10 @@ public final class MagicRpg {
         return ITEMS.registerSimpleItem(name, properties -> LilacArmor.properties(properties, type));
     }
 
+    private static DeferredItem<Item> reinforcedFortressArmor(String name, ArmorType type) {
+        return ITEMS.registerItem(name, properties -> FortressArmorMagic.createArmor(properties, type));
+    }
+
     private static DeferredHolder<EntityType<?>, EntityType<CitySentry>> citySentry(
             String name, float width, float height) {
         return ENTITIES.register(name, id -> EntityType.Builder.of(CitySentry::new, MobCategory.MONSTER)
@@ -218,6 +237,7 @@ public final class MagicRpg {
         RiftVault.register(bus);
         WayfarerMirrors.register(bus, BLOCKS, ITEMS);
         ContainmentJars.register(bus);
+        Awakening.register();
         ITEMS.register(bus);
         BLOCKS.register(bus);
         ENTITIES.register(bus);

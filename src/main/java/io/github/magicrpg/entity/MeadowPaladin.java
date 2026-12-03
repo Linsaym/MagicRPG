@@ -1,5 +1,6 @@
 package io.github.magicrpg.entity;
 
+import io.github.magicrpg.Awakening;
 import io.github.magicrpg.boss.BossFight;
 import io.github.magicrpg.boss.BossMob;
 import java.util.UUID;
@@ -104,6 +105,7 @@ public final class MeadowPaladin extends BossMob {
     @Override
     protected void addAdditionalSaveData(ValueOutput output) {
         super.addAdditionalSaveData(output);
+        output.putBoolean("HealthRebalanced", true);
         if (post != null) {
             output.putLong("GuardPost", post.asLong());
         }
@@ -113,7 +115,8 @@ public final class MeadowPaladin extends BossMob {
     protected void readAdditionalSaveData(ValueInput input) {
         super.readAdditionalSaveData(input);
         var maxHealth = getAttribute(Attributes.MAX_HEALTH);
-        if (maxHealth != null && maxHealth.getBaseValue() == LEGACY_MAX_HEALTH) {
+        if (!input.getBooleanOr("HealthRebalanced", false)
+            && maxHealth != null && maxHealth.getBaseValue() == LEGACY_MAX_HEALTH) {
             float healthFraction = getHealth() / getMaxHealth();
             maxHealth.setBaseValue(MAX_HEALTH);
             setHealth(healthFraction * getMaxHealth());
@@ -145,13 +148,15 @@ public final class MeadowPaladin extends BossMob {
                 brace();
             }
         }
+        bossBar.setName(getName());
         bossBar.setProgress(getHealth() / getMaxHealth());
         bossBar.setVisible(target != null);
 
         if (fight.activeAbility().isPresent()) {
             brace();
         } else if (target != null) {
-            if (distanceToSqr(target) > 3 * 3 || !hasLineOfSight(target)) {
+            double reach = isAwakened() ? 5 : 3;
+            if (distanceToSqr(target) > reach * reach || !hasLineOfSight(target)) {
                 if (tickCount % 5 == 0) {
                     getNavigation().moveTo(target, 1);
                 }
@@ -208,6 +213,9 @@ public final class MeadowPaladin extends BossMob {
         double x = player.getX() - post.getX() - .5;
         double y = player.getY() - post.getY();
         double z = player.getZ() - post.getZ() - .5;
+        if (isAwakened()) {
+            return Awakening.Trial.PALADIN.contains(x, z) && y >= -.5 && y <= 5;
+        }
         return Math.abs(x) <= (starting ? 17 : 20) && y >= -2 && y <= 5
             && z >= -9 && z <= (starting ? 16 : 19);
     }

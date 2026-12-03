@@ -96,6 +96,10 @@ public final class ContainmentJarItem extends BlockItem {
             message(player, boss ? "needs_boss_jar" : "boss_only");
             return;
         }
+        if (target instanceof BossMob awakened && awakened.isAwakened()) {
+            message(player, "awakened_immune");
+            return;
+        }
         if (boss && target.getHealth() * 10.0 >= target.getMaxHealth()) {
             message(player, "boss_health");
             return;

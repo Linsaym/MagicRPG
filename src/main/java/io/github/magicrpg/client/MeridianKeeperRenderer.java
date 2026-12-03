@@ -16,7 +16,10 @@ import net.minecraft.resources.Identifier;
 final class MeridianKeeperRenderer
         extends MobRenderer<MeridianKeeper, MeridianKeeperModel.State, MeridianKeeperModel> {
     private static final Identifier TEXTURE = MagicRpg.id("textures/entity/meridian_keeper.png");
+    private static final Identifier AWAKENED_TEXTURE = MagicRpg.id("textures/entity/meridian_keeper_awakened.png");
     private static final RenderType LIGHT = RenderTypes.eyes(MagicRpg.id("textures/entity/meridian_keeper_glow.png"));
+    private static final RenderType AWAKENED_LIGHT =
+        RenderTypes.eyes(MagicRpg.id("textures/entity/meridian_keeper_awakened_glow.png"));
     private final BossModelAnimator<MeridianKeeperModel.Bone> animator =
         new BossModelAnimator<>(MeridianKeeperAnimations.CLIPS, 3);
 
@@ -26,8 +29,8 @@ final class MeridianKeeperRenderer
             @Override
             public void submit(PoseStack pose, SubmitNodeCollector collector, int light,
                                MeridianKeeperModel.State state, float yaw, float pitch) {
-                collector.order(1).submitModel(getParentModel(), state, pose, LIGHT, light, OverlayTexture.NO_OVERLAY,
-                    -1, null, state.outlineColor);
+                collector.order(1).submitModel(getParentModel(), state, pose, state.awakened ? AWAKENED_LIGHT : LIGHT,
+                    light, OverlayTexture.NO_OVERLAY, -1, null, state.outlineColor);
             }
         });
     }
@@ -40,11 +43,12 @@ final class MeridianKeeperRenderer
     @Override
     public void extractRenderState(MeridianKeeper keeper, MeridianKeeperModel.State state, float partialTick) {
         super.extractRenderState(keeper, state, partialTick);
+        state.awakened = keeper.isAwakened();
         state.pose = animator.sample(keeper, partialTick);
     }
 
     @Override
     public Identifier getTextureLocation(MeridianKeeperModel.State state) {
-        return TEXTURE;
+        return state.awakened ? AWAKENED_TEXTURE : TEXTURE;
     }
 }

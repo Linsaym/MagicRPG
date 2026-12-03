@@ -2,7 +2,9 @@
   "required": true,
   "package": "io.github.magicrpg.compat.reforged.mixin",
   "mixins": [
-    "HoverGroundingMixin"
+    "HoverGroundingMixin",
+    "InfusionCraftingMixin",
+    "TcRecipesMixin"
   ],
   "injectors": {
     "defaultRequire": 1

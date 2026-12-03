@@ -60,9 +60,13 @@ public final class ReforgedIntegration {
         WayfarerMirrorMagic.registerAspects();
         TimeTurnerMagic.registerAspects();
         MeadowEquipmentMagic.registerAspects();
+        FortressArmorMagic.registerAspects();
         ContainmentJarMagic.registerAspects();
+        AwakeningMagic.registerAspects();
         AspectSync.addRegistrar(registry -> {
             registry.register(MagicRpg.FANG.get(), new AspectList().add(Aspect.BEAST, 2).add(Aspect.FIRE, 2));
+            registry.register(MagicRpg.TUNING_WAND.get(), new AspectList()
+                .add(Aspect.MECHANISM, 2).add(Aspect.ORDER, 2).add(Aspect.MAGIC, 1));
             registry.register(MagicRpg.SEAL.get(), new AspectList()
                 .add(Aspect.FIRE, 2).add(Aspect.BEAST, 1).add(Aspect.MAGIC, 1));
             registry.register(MagicRpg.WHITE_STONE_ITEM.get(), new AspectList().add(Aspect.EARTH, 3).add(Aspect.ORDER, 1));
@@ -108,6 +112,7 @@ public final class ReforgedIntegration {
             .registerResearchItem();
 
         ContainmentJarMagic.registerResearch();
+        AwakeningMagic.registerResearchAndRecipe();
 
         var silverwoodDoor = MagicRpg.SILVERWOOD_DOOR.getId();
         var greatwoodDoor = MagicRpg.GREATWOOD_DOOR.getId();
@@ -138,6 +143,7 @@ public final class ReforgedIntegration {
             page(PALADIN_RESEARCH, 1), page(PALADIN_RESEARCH, 2));
         TimeTurnerMagic.registerResearchAndRecipe();
         MeadowEquipmentMagic.registerResearchAndRecipes();
+        FortressArmorMagic.registerResearchAndRecipes();
         WayfarerMirrorMagic.registerResearchAndRecipes();
         GoldenwoodMagic.registerResearchAndRecipe();
         IronWastelandsMagic.registerResearchAndRecipe();

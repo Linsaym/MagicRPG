@@ -23,6 +23,7 @@ final class AmberArcherModel extends EntityModel<AmberArcherModel.State> {
     enum Bone { BODY, HOOD, BOW, DRAW_HAND, NOCK, LEFT_FOOT, RIGHT_FOOT, MANTLE, TABARD, QUIVER }
 
     static final class State extends LivingEntityRenderState {
+        boolean awakened;
         Map<Bone, BoneTransform> pose = Map.of();
         float walkWeight;
     }

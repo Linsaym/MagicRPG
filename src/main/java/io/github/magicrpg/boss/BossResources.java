@@ -38,7 +38,7 @@ final class BossResources {
 
     @SubscribeEvent
     static void onTravel(EntityTravelToDimensionEvent event) {
-        if (isSummon(event.getEntity())) {
+        if (isSummon(event.getEntity()) || event.getEntity() instanceof BossMob boss && boss.isAwakened()) {
             event.setCanceled(true);
         }
     }

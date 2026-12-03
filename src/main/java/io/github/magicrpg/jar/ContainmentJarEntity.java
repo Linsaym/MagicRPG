@@ -1,9 +1,12 @@
 package io.github.magicrpg.jar;
 
 import com.mojang.logging.LogUtils;
+import io.github.magicrpg.Awakening;
 import io.github.magicrpg.ContainmentJars;
 import io.github.magicrpg.boss.BossMob;
 import io.github.magicrpg.mixin.JarCreatureSound;
+import io.github.magicrpg.world.AwakeningArena;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -128,37 +131,67 @@ public final class ContainmentJarEntity extends BlockEntity {
     }
 
     public boolean release(ServerLevel level, Player player) {
+        return release(level, player, false) == ReleaseResult.RELEASED;
+    }
+
+    boolean tryAwakeningOnBreak(ServerLevel level, Player player) {
+        return release(level, player, true) != ReleaseResult.PASS;
+    }
+
+    private ReleaseResult release(ServerLevel level, Player player, boolean ritualOnly) {
         if (contents == null) {
-            return false;
+            return ReleaseResult.PASS;
+        }
+        boolean onSeal = size() == JarSize.BOSS && Awakening.SEAL.get().isComplete(level, worldPosition.below());
+        if (ritualOnly && !onSeal) {
+            return ReleaseResult.PASS;
         }
         var ledger = JarLedger.get(level);
         var id = contents.id();
         var saved = ledger.get(id);
         if (saved == null) {
             ContainmentJarItem.message(player, "empty");
-            return false;
+            return ReleaseResult.BLOCKED;
         }
         var entity = restore(level, saved);
         if (entity == null || !entity.isAlive() || level.getEntityInAnyDimension(entity.getUUID()) != null) {
             ContainmentJarItem.message(player, "unavailable");
-            return false;
+            return ReleaseResult.BLOCKED;
         }
-        if (level.getDifficulty() == Difficulty.PEACEFUL && entity instanceof Enemy) {
+        var boss = entity instanceof BossMob containedBoss ? containedBoss : null;
+        var trial = onSeal && boss != null && !boss.isAwakened() ? Awakening.trial(boss) : null;
+        if (trial == null && ritualOnly) {
+            ContainmentJarItem.message(player, "no_awakening");
+            return ReleaseResult.PASS;
+        }
+        if (level.getDifficulty() == Difficulty.PEACEFUL && (trial != null || entity instanceof Enemy)) {
             ContainmentJarItem.message(player, "peaceful");
-            return false;
+            return ReleaseResult.BLOCKED;
         }
-        if (!findExit(level, entity)) {
+        if (trial != null && boss != null) {
+            if (!AwakeningArena.summon(level, player, boss, worldPosition, trial)) {
+                ContainmentJarItem.message(player, "awakening_blocked");
+                return ReleaseResult.BLOCKED;
+            }
+        } else if (!releaseNormally(level, entity)) {
             ContainmentJarItem.message(player, "blocked");
+            return ReleaseResult.BLOCKED;
+        }
+        finishRelease(level, player, entity, ledger, id);
+        return ReleaseResult.RELEASED;
+    }
+
+    private boolean releaseNormally(ServerLevel level, LivingEntity entity) {
+        if (!findExit(level, entity)) {
             return false;
         }
         if (entity instanceof BossMob boss) {
             boss.relocateArena(entity.blockPosition());
         }
-        if (!level.addFreshEntity(entity)) {
-            ContainmentJarItem.message(player, "blocked");
-            return false;
-        }
+        return level.addFreshEntity(entity);
+    }
 
+    private void finishRelease(ServerLevel level, Player player, LivingEntity entity, JarLedger ledger, UUID id) {
         ledger.remove(id);
         contents = null;
         var state = getBlockState();
@@ -170,7 +203,6 @@ public final class ContainmentJarEntity extends BlockEntity {
         var origin = Vec3.atBottomCenterOf(worldPosition).add(0, size.innerFloor(), 0);
         var animation = new JarAnimationPayload(false, size == JarSize.BOSS, entity.getId(), entity.getUUID(), origin);
         PacketDistributor.sendToPlayersNear(level, null, origin.x, origin.y, origin.z, 48, animation);
-        return true;
     }
 
     private @Nullable LivingEntity restore(ServerLevel level, @Nullable CompoundTag saved) {
@@ -212,5 +244,9 @@ public final class ContainmentJarEntity extends BlockEntity {
             }
         }
         return false;
+    }
+
+    private enum ReleaseResult {
+        PASS, BLOCKED, RELEASED
     }
 }

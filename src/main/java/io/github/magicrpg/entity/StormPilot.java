@@ -89,6 +89,7 @@ public final class StormPilot extends BossMob {
             setTarget(findTarget(level));
         }
         var target = getTarget();
+        bossBar.setName(getName());
         bossBar.setProgress(getHealth() / getMaxHealth());
         bossBar.setVisible(target != null);
         if (target != null && fight.activeAbility().isEmpty()) {

@@ -21,6 +21,7 @@ final class MeridianKeeperModel extends EntityModel<MeridianKeeperModel.State> {
     enum Bone { BODY, RAM, GAUNTLET, NEEDLE }
 
     static final class State extends LivingEntityRenderState {
+        boolean awakened;
         Map<Bone, BoneTransform> pose = Map.of();
     }
 

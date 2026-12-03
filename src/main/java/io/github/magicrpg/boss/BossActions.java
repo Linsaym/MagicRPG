@@ -109,6 +109,10 @@ public final class BossActions {
 
     private static <B extends BossMob> void hit(BossContext<B> context, BossZone.Placed zone, Damage<B> damage,
                                                Set<UUID> touched) {
+        float amount = context.attackDamage().orElse(damage.amount());
+        if (amount == 0) {
+            return;
+        }
         var source = damage.source().apply(context.boss());
         for (var entity : context.level().getEntitiesOfClass(LivingEntity.class, zone.bounds().inflate(0.001))) {
             if (!context.isCasting()) {
@@ -119,10 +123,10 @@ public final class BossActions {
                 || touched != null && (touched.size() >= 512 || !touched.add(entity.getUUID()))) {
                 continue;
             }
-            if (entity.hurtServer(context.level(), source, damage.amount()) && damage.knockback() > 0) {
+            if (entity.hurtServer(context.level(), source, amount) && damage.knockback() > 0) {
                 Vec3 offset = entity.position().subtract(zone.origin());
                 if (offset.horizontalDistanceSqr() > 1.0E-8) {
-                    entity.knockback(damage.knockback(), -offset.x, -offset.z, source, damage.amount());
+                    entity.knockback(damage.knockback(), -offset.x, -offset.z, source, amount);
                 }
             }
         }

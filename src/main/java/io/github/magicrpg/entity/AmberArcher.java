@@ -1,5 +1,6 @@
 package io.github.magicrpg.entity;
 
+import io.github.magicrpg.Awakening;
 import io.github.magicrpg.boss.BossFight;
 import io.github.magicrpg.boss.BossMob;
 import java.util.Comparator;
@@ -98,6 +99,9 @@ public final class AmberArcher extends BossMob {
             return false;
         }
         Vec3 relative = at.subtract(Vec3.atBottomCenterOf(post));
+        if (isAwakened()) {
+            return Awakening.Trial.ARCHER.contains(relative.x, relative.z) && relative.y >= -.5 && relative.y <= 4;
+        }
         return Math.abs(relative.x) <= 12 && relative.y >= -1 && relative.y <= 4
             && relative.z >= -8 && relative.z <= 11;
     }
@@ -111,6 +115,7 @@ public final class AmberArcher extends BossMob {
         if (target != getTarget()) {
             setTarget(target);
         }
+        bossBar.setName(getName());
         bossBar.setProgress(getHealth() / getMaxHealth());
         bossBar.setVisible(target != null);
 
@@ -127,7 +132,8 @@ public final class AmberArcher extends BossMob {
         } else if (target != null && distanceToSqr(target) <= 25) {
             getNavigation().stop();
         }
-        if (target != null && ability.filter(cast -> cast.id().equals(AmberArcherFight.FAN_ID)).isEmpty()) {
+        if (target != null && ability.filter(cast -> cast.id().equals(AmberArcherFight.FAN_ID)
+            || cast.id().equals(AmberArcherFight.DAWN_ID)).isEmpty()) {
             Vec3 delta = target.position().subtract(position());
             face((float) (Mth.atan2(delta.z, delta.x) * Mth.RAD_TO_DEG) - 90);
         }
@@ -148,7 +154,7 @@ public final class AmberArcher extends BossMob {
             && inCourtyard(player.position()) && distanceToSqr(player) <= 18 * 18;
     }
 
-    private void face(float yaw) {
+    void face(float yaw) {
         setYRot(yaw);
         setYBodyRot(yaw);
         setYHeadRot(yaw);

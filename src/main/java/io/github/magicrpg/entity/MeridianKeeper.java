@@ -1,5 +1,6 @@
 package io.github.magicrpg.entity;
 
+import io.github.magicrpg.Awakening;
 import io.github.magicrpg.IronWastelands;
 import io.github.magicrpg.boss.BossAbility;
 import io.github.magicrpg.boss.BossFight;
@@ -7,6 +8,7 @@ import io.github.magicrpg.boss.BossMob;
 import io.github.magicrpg.world.PortalRoute;
 import java.util.Comparator;
 import java.util.UUID;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -56,6 +58,11 @@ public final class MeridianKeeper extends BossMob {
     }
 
     @Override
+    public void relocateArena(BlockPos pos) {
+        setHomeTo(pos, isAwakened() ? Awakening.Trial.KEEPER.radius() : DEFAULT_DASH_RADIUS);
+    }
+
+    @Override
     public void tick() {
         if (level() instanceof ServerLevel && isAlive()) {
             setDeltaMovement(Vec3.ZERO);
@@ -80,6 +87,7 @@ public final class MeridianKeeper extends BossMob {
                 .min(Comparator.comparingDouble(this::distanceToSqr)).orElse(null));
         }
         target = getTarget();
+        bossBar.setName(getName());
         bossBar.setProgress(getHealth() / getMaxHealth());
         bossBar.setVisible(target != null);
         if (target != null && fight.activeAbility().isEmpty()) {
@@ -103,6 +111,9 @@ public final class MeridianKeeper extends BossMob {
     }
 
     double arenaRadius() {
+        if (isAwakened()) {
+            return Awakening.Trial.KEEPER.radius();
+        }
         return isMainCourt() ? IronWastelands.KEEPER_ARENA_RADIUS : DEFAULT_ARENA_RADIUS;
     }
 
