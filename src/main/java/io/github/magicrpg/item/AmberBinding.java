@@ -72,6 +72,7 @@ public final class AmberBinding {
         Entity target = hitEntity instanceof EnderDragonPart part ? part.parentMob : hitEntity;
         if (!(target instanceof LivingEntity living) || !living.isAlive() || living.isSpectator()
             || living instanceof ServerPlayer player && BossDrop.isActive(player)
+            || living instanceof Player player && PacificationPotion.protects(player)
             || living instanceof Player defender && projectile.getOwner() instanceof Player attacker
                 && !attacker.canHarmPlayer(defender)) {
             return;

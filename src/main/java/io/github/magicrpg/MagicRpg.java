@@ -5,6 +5,7 @@ import io.github.magicrpg.boss.GroundedEffect;
 import io.github.magicrpg.compat.reforged.LandingAmulet;
 import io.github.magicrpg.compat.reforged.FortressArmorMagic;
 import io.github.magicrpg.compat.reforged.ReforgedIntegration;
+import io.github.magicrpg.compat.reforged.PacificationResearch;
 import io.github.magicrpg.compat.reforged.ReforgedSpawnBalance;
 import io.github.magicrpg.compat.tinkerer.CursedSpiritBladeBlock;
 import io.github.magicrpg.entity.AncientMerchant;
@@ -14,6 +15,7 @@ import io.github.magicrpg.entity.CitySentry;
 import io.github.magicrpg.entity.MeadowPaladin;
 import io.github.magicrpg.entity.StarHare;
 import io.github.magicrpg.item.ArmorPouch;
+import io.github.magicrpg.item.PacificationPotion;
 import io.github.magicrpg.item.CelestialDial;
 import io.github.magicrpg.item.CharredFang;
 import io.github.magicrpg.item.LilacArmor;
@@ -84,6 +86,8 @@ public final class MagicRpg {
 
     public static final DeferredItem<SummoningSeal> SEAL = ITEMS.registerItem("ash_hound_seal", SummoningSeal::new);
     public static final DeferredItem<CharredFang> FANG = ITEMS.registerItem("charred_fang", CharredFang::new);
+    public static final DeferredItem<PacificationPotion> PACIFICATION_POTION =
+        ITEMS.registerItem("pacification_potion", PacificationPotion::new);
     public static final DeferredItem<BossTuningWand> TUNING_WAND = ITEMS.registerItem("tuning_wand", BossTuningWand::new,
         properties -> properties.stacksTo(1).component(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true));
     public static final DeferredItem<Item> CHALK_HEART = ITEMS.registerSimpleItem("chalk_heart");
@@ -229,6 +233,8 @@ public final class MagicRpg {
     public MagicRpg(IEventBus bus) {
         BossSounds.register(bus);
         GroundedEffect.register(bus);
+        PacificationPotion.register(bus);
+        PacificationResearch.register(bus);
         ReforgedSpawnBalance.register(bus);
         CursedSpiritBladeBlock.register();
         Goldenwood.register(bus);

@@ -7,12 +7,16 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.item.Item;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredItem;
 
 public final class RiftVault {
+    public static final DeferredItem<Item> THREAD = MagicRpg.ITEMS.registerSimpleItem("rift_thread");
+
     public static final DeferredBlock<LinkedPortalBlock> PORTAL = MagicRpg.BLOCKS.registerBlock("rift_vault_portal",
         properties -> new LinkedPortalBlock(properties, PortalRoute.RIFT_VAULT),
         properties -> properties.noCollision().noOcclusion().instabreak().noLootTable().lightLevel(state -> 12));

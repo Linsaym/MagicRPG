@@ -3,12 +3,15 @@
   "package": "io.github.magicrpg.compat.reforged.client.mixin",
   "client": [
     "ArmorModelsMixin",
+    "PacificationChecklistMixin",
+    "PacificationWarpClientMixin",
     "ResearchBackgroundMixin",
     "ResearchDisplayPageAccessor",
     "ResearchIllustrationMixin",
     "ResearchPageTooltipMixin",
     "ResearchTableTooltipMixin",
-    "RunicMatrixGlowMixin"
+    "RunicMatrixGlowMixin",
+    "ThaumometerLensLightMixin"
   ],
   "injectors": {
     "defaultRequire": 1

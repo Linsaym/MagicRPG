@@ -3,6 +3,10 @@
   "pools": [
     {
       "rolls": 1,
+      "entries": [{ "type": "minecraft:item", "name": "magicrpg:rift_thread" }]
+    },
+    {
+      "rolls": 1,
       "entries": [
         {
           "type": "minecraft:item",

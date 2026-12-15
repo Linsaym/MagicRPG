@@ -63,6 +63,7 @@ public final class ReforgedIntegration {
         FortressArmorMagic.registerAspects();
         ContainmentJarMagic.registerAspects();
         AwakeningMagic.registerAspects();
+        PacificationResearch.registerAspects();
         AspectSync.addRegistrar(registry -> {
             registry.register(MagicRpg.FANG.get(), new AspectList().add(Aspect.BEAST, 2).add(Aspect.FIRE, 2));
             registry.register(MagicRpg.TUNING_WAND.get(), new AspectList()
@@ -149,6 +150,7 @@ public final class ReforgedIntegration {
         IronWastelandsMagic.registerResearchAndRecipe();
         StormReefsMagic.registerResearchAndRecipes();
         RiftVaultMagic.registerResearch();
+        PacificationResearch.registerResearchAndRecipe();
     }
 
     static void diary(String key, String icon, String parent, int x, int y, Aspect first, Aspect second,

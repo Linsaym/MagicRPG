@@ -4,6 +4,7 @@
   "mixins": [
     "HoverGroundingMixin",
     "InfusionCraftingMixin",
+    "PacificationWarpMixin",
     "TcRecipesMixin"
   ],
   "injectors": {

@@ -1,0 +1,7 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "minecraft:item/string",
+    "tints": [{ "type": "minecraft:constant", "value": [0.21, 0.83, 0.79] }]
+  }
+}

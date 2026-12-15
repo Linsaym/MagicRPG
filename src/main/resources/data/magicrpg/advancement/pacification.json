@@ -1,0 +1,20 @@
+{
+  "parent": "minecraft:adventure/root",
+  "display": {
+    "icon": { "id": "magicrpg:pacification_potion" },
+    "title": { "translate": "advancement.magicrpg.pacification.title" },
+    "description": { "translate": "advancement.magicrpg.pacification.description" },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": true
+  },
+  "criteria": {
+    "drink_potion": {
+      "trigger": "minecraft:consume_item",
+      "conditions": {
+        "item": { "items": "magicrpg:pacification_potion" }
+      }
+    }
+  }
+}
